@@ -1,4 +1,5 @@
 import localFont from "next/font/local";
+import { ActivityProvider } from "@/context/ActivityContext";
 import { AuthProvider } from "@/context/AuthContext";
 import { ThemeProvider } from "@/context/ThemeContext";
 import { SITE } from "@/lib/site";
@@ -60,7 +61,9 @@ export default function RootLayout({ children }) {
       </head>
       <body className="antialiased">
         <ThemeProvider>
-          <AuthProvider>{children}</AuthProvider>
+          <ActivityProvider>
+            <AuthProvider>{children}</AuthProvider>
+          </ActivityProvider>
         </ThemeProvider>
       </body>
     </html>

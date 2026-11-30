@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import BrandMark from "@/components/ui/BrandMark";
 import Button from "@/components/ui/Button";
 import { useToast } from "@/components/ui/Toast";
+import { useActivity } from "@/context/ActivityContext";
 import { useAuth } from "@/context/AuthContext";
 import { api } from "@/lib/api";
 import { capitalize } from "@/lib/format";
@@ -19,11 +20,14 @@ export default function PendingApproval() {
   const { user, setUser, reloadUser, logout } = useAuth();
   const toast = useToast();
   const [busy, setBusy] = useState(false);
+  const { isIdle } = useActivity();
 
   useEffect(() => {
-    const id = setInterval(reloadUser, RECHECK_MS);
+    const id = setInterval(() => {
+      if (!isIdle()) reloadUser();
+    }, RECHECK_MS);
     return () => clearInterval(id);
-  }, [reloadUser]);
+  }, [reloadUser, isIdle]);
 
   const owner = user?.familyOwnerName ? capitalize(user.familyOwnerName) : null;
 

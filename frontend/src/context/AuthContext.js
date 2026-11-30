@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { api, getToken, LOGOUT_EVENT, setToken } from "@/lib/api";
+import { useActivity } from "./ActivityContext";
 
 const AuthContext = createContext(null);
 
@@ -22,6 +23,7 @@ const WAKE_ATTEMPTS = 30;
 export function AuthProvider({ children }) {
   const [user, setUserState] = useState(null);
   const [status, setStatus] = useState("loading");
+  const { idle, isIdle } = useActivity();
 
   // Só atualiza se algo mudou (evita redesenhar a app inteira a cada verificação).
   const setUser = useCallback((next) => {
@@ -76,15 +78,19 @@ export function AuthProvider({ children }) {
     return () => window.removeEventListener(LOGOUT_EVENT, onLogout);
   }, [refresh, setUser]);
 
+  // Verificação periódica — só enquanto a pessoa está a usar a app (ver ActivityContext).
   useEffect(() => {
     if (status !== "authenticated") return;
-    const id = setInterval(reloadUser, RECHECK_MS);
-    window.addEventListener("focus", reloadUser);
-    return () => {
-      clearInterval(id);
-      window.removeEventListener("focus", reloadUser);
-    };
-  }, [status, reloadUser]);
+    const id = setInterval(() => {
+      if (!isIdle()) reloadUser();
+    }, RECHECK_MS);
+    return () => clearInterval(id);
+  }, [status, reloadUser, isIdle]);
+
+  // Ao voltar de um período inativo, confirma logo a sessão (aprovação, remoção…).
+  useEffect(() => {
+    if (status === "authenticated" && !idle) reloadUser();
+  }, [idle, status, reloadUser]);
 
   const handleAuth = useCallback(
     ({ token, user }) => {
