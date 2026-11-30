@@ -40,6 +40,7 @@ export default function AuthGuard({ children }) {
     } else if (needsFamily) router.replace(ONBOARDING_PATH);
   }, [removedCodeMember, needsLogin, needsFamily, status, pathname, router, logout]);
 
+  if (status === "waking") return <PageLoader label="A acordar o servidor… pode demorar até um minuto." />;
   if (status === "loading" || needsLogin || needsFamily || removedCodeMember) return <PageLoader />;
   if (pending) return <PendingApproval />;
   return children;

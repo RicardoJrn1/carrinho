@@ -78,6 +78,8 @@ function defaultMessage(status) {
   if (status === 401) return "Sessão expirada. Entre novamente.";
   if (status === 403) return "Sem permissão.";
   if (status === 404) return "Não encontrado.";
+  if (status === 502 || status === 503 || status === 504)
+    return "O servidor está a acordar. Tente de novo dentro de alguns segundos.";
   if (status >= 500) return "O servidor está com problemas. Tente daqui a pouco.";
   return "Algo correu mal.";
 }

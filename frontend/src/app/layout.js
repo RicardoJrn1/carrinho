@@ -1,14 +1,15 @@
-import { Fredoka, Geist, Nunito } from "next/font/google";
+import localFont from "next/font/local";
 import { AuthProvider } from "@/context/AuthContext";
 import { ThemeProvider } from "@/context/ThemeContext";
 import { SITE } from "@/lib/site";
 import { DEFAULT_THEME, themeBootScript } from "@/lib/theme";
 import "./globals.css";
 
-// Fontes dos temas: Geist (Moderno), Nunito + Fredoka (Cartoon).
-const geist = Geist({ variable: "--font-geist", subsets: ["latin"] });
-const nunito = Nunito({ variable: "--font-nunito", subsets: ["latin"] });
-const fredoka = Fredoka({ variable: "--font-fredoka", subsets: ["latin"], weight: ["500", "600"] });
+// Fontes dos temas, guardadas no projeto (app/fonts, licença OFL) para o build não depender da internet:
+// Geist (Moderno), Nunito + Fredoka (Cartoon). Todas são "variáveis" (um ficheiro serve todos os pesos).
+const geist = localFont({ src: "./fonts/geist.woff2", variable: "--font-geist", weight: "100 900", display: "swap" });
+const nunito = localFont({ src: "./fonts/nunito.woff2", variable: "--font-nunito", weight: "200 1000", display: "swap" });
+const fredoka = localFont({ src: "./fonts/fredoka.woff2", variable: "--font-fredoka", weight: "300 700", display: "swap" });
 
 export const metadata = {
   metadataBase: new URL(SITE.url),

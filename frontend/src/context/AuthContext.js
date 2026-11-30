@@ -7,10 +7,14 @@ const AuthContext = createContext(null);
 
 /** Com sessão iniciada, confirma o estado no servidor de tempos a tempos (aprovação, remoção da família…). */
 const RECHECK_MS = 15000;
+/** Servidor a acordar: tenta de 3 em 3 s durante ~1,5 minutos. */
+const WAKE_RETRY_MS = 3000;
+const WAKE_ATTEMPTS = 30;
 
 /**
  * Guarda o utilizador autenticado.
- * status: "loading" | "anonymous" | "signedOut" | "removed" | "authenticated"
+ * status: "loading" | "waking" | "anonymous" | "signedOut" | "removed" | "authenticated"
+ *  - waking:    o servidor ainda não respondeu (está a acordar); a app espera e tenta de novo
  *  - anonymous: sem sessão (ou sessão expirada)
  *  - signedOut: a pessoa clicou em "Terminar sessão"
  *  - removed:   foi removida da família pelo responsável (e não tem conta própria)
@@ -24,18 +28,31 @@ export function AuthProvider({ children }) {
     setUserState((prev) => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next));
   }, []);
 
+  /**
+   * Confirma a sessão no arranque. No alojamento grátis o servidor "adormece" e pode levar
+   * até ~1 minuto a acordar: enquanto não responder, fica em "waking" e tenta outra vez,
+   * em vez de mandar a pessoa para o login. Só a sessão inválida (401/403) termina a sessão.
+   */
   const refresh = useCallback(async () => {
     if (!getToken()) {
       setUser(null);
       setStatus("anonymous");
       return;
     }
-    try {
-      setUser(await api("/api/me"));
-      setStatus("authenticated");
-    } catch {
-      setUser(null);
-      setStatus("anonymous");
+    for (let attempt = 1; ; attempt++) {
+      try {
+        setUser(await api("/api/me"));
+        setStatus("authenticated");
+        return;
+      } catch (e) {
+        if (e.status === 401 || e.status === 403 || attempt >= WAKE_ATTEMPTS) {
+          setUser(null);
+          setStatus("anonymous");
+          return;
+        }
+        setStatus("waking");
+        await new Promise((resolve) => setTimeout(resolve, WAKE_RETRY_MS));
+      }
     }
   }, [setUser]);
 

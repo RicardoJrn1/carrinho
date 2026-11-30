@@ -35,6 +35,11 @@ export default function AuthForm({ mode }) {
     if (status === "authenticated") router.replace(next);
   }, [status, next, router]);
 
+  // Acorda o servidor (alojamento grátis) enquanto a pessoa escreve o login.
+  useEffect(() => {
+    fetch("/api/health").catch(() => {});
+  }, []);
+
   return (
     <div className="mx-auto flex min-h-dvh max-w-sm flex-col justify-center px-5 py-10">
       <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} className="mb-7 text-center">
