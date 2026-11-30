@@ -38,12 +38,29 @@ spring:
       path: /h2-console
 
 ---
-# Produção: PostgreSQL
+# Produção: PostgreSQL (ex.: Neon). Sem valores predefinidos: se faltar uma variável, a app não arranca
+# (melhor do que arrancar com um segredo de exemplo). Ver DEPLOY.md.
 spring:
   config:
     activate:
       on-profile: prod
   datasource:
-    url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/carrinho}
-    username: ${DATABASE_USER:carrinho}
-    password: ${DATABASE_PASSWORD:carrinho}
+    # Ex. Neon: jdbc:postgresql://ep-xxxx.eu-central-1.aws.neon.tech/neondb?sslmode=require
+    url: ${DATABASE_URL}
+    username: ${DATABASE_USER}
+    password: ${DATABASE_PASSWORD}
+    hikari:
+      # Poucas ligações (plano grátis) e renovadas com frequência: o Neon "pausa" quando não há uso.
+      maximum-pool-size: 3
+      minimum-idle: 0
+      idle-timeout: 60000
+      max-lifetime: 300000
+      connection-timeout: 30000
+  jmx:
+    enabled: false
+
+app:
+  jwt:
+    secret: ${JWT_SECRET}
+  cors:
+    allowed-origins: ${CORS_ORIGINS}
