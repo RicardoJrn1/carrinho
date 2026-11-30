@@ -1,0 +1,14 @@
+# Ficheiros que nunca devem ir para o git (o frontend e o backend têm os seus próprios .gitignore)
+
+# Relatórios de falha do Java (ex.: falta de memória)
+hs_err_pid*.log
+replay_pid*.log
+
+# Segredos e variáveis locais
+.env
+.env.local
+
+# Sistema operativo / editores
+.DS_Store
+Thumbs.db
+.idea/

@@ -42,6 +42,9 @@ Testes do backend: `./mvnw test` (teste de integração com o fluxo completo: re
 
 ### Produção
 
+> Passo a passo para publicar grátis (Neon + Render + Vercel): **[DEPLOY.md](DEPLOY.md)**.
+
+
 Backend com `SPRING_PROFILES_ACTIVE=prod` e as variáveis:
 
 | Variável | Para quê |
