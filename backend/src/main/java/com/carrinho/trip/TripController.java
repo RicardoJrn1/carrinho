@@ -1,0 +1,50 @@
+package com.carrinho.trip;
+
+import java.util.List;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+
+import com.carrinho.trip.TripDtos.CheckoutRequest;
+import com.carrinho.trip.TripDtos.StatsDto;
+import com.carrinho.trip.TripDtos.TripDetailDto;
+import com.carrinho.trip.TripDtos.TripSummaryDto;
+
+@RestController
+@RequestMapping("/api")
+public class TripController {
+
+    private final TripService tripService;
+
+    public TripController(TripService tripService) {
+        this.tripService = tripService;
+    }
+
+    @PostMapping("/lists/{listId}/checkout")
+    @ResponseStatus(HttpStatus.CREATED)
+    public TripDetailDto checkout(@PathVariable Long listId, @RequestBody CheckoutRequest request) {
+        return tripService.checkout(listId, request.storeId());
+    }
+
+    @GetMapping("/trips")
+    public List<TripSummaryDto> history(@RequestParam(required = false) Long storeId) {
+        return tripService.history(storeId);
+    }
+
+    @GetMapping("/trips/{tripId}")
+    public TripDetailDto detail(@PathVariable Long tripId) {
+        return tripService.detail(tripId);
+    }
+
+    @GetMapping("/stats")
+    public StatsDto stats() {
+        return tripService.stats();
+    }
+}

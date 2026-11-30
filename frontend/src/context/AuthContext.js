@@ -1,0 +1,123 @@
+"use client";
+
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { api, getToken, LOGOUT_EVENT, setToken } from "@/lib/api";
+
+const AuthContext = createContext(null);
+
+/** Com sessão iniciada, confirma o estado no servidor de tempos a tempos (aprovação, remoção da família…). */
+const RECHECK_MS = 15000;
+
+/**
+ * Guarda o utilizador autenticado.
+ * status: "loading" | "anonymous" | "signedOut" | "removed" | "authenticated"
+ *  - anonymous: sem sessão (ou sessão expirada)
+ *  - signedOut: a pessoa clicou em "Terminar sessão"
+ *  - removed:   foi removida da família pelo responsável (e não tem conta própria)
+ */
+export function AuthProvider({ children }) {
+  const [user, setUserState] = useState(null);
+  const [status, setStatus] = useState("loading");
+
+  // Só atualiza se algo mudou (evita redesenhar a app inteira a cada verificação).
+  const setUser = useCallback((next) => {
+    setUserState((prev) => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next));
+  }, []);
+
+  const refresh = useCallback(async () => {
+    if (!getToken()) {
+      setUser(null);
+      setStatus("anonymous");
+      return;
+    }
+    try {
+      setUser(await api("/api/me"));
+      setStatus("authenticated");
+    } catch {
+      setUser(null);
+      setStatus("anonymous");
+    }
+  }, [setUser]);
+
+  /** Volta a ler o utilizador sem mexer no estado da sessão (falhas momentâneas são ignoradas). */
+  const reloadUser = useCallback(async () => {
+    if (!getToken()) return;
+    try {
+      setUser(await api("/api/me"));
+    } catch {
+      /* sem rede: tenta outra vez na próxima verificação */
+    }
+  }, [setUser]);
+
+  useEffect(() => {
+    refresh();
+    const onLogout = () => {
+      setUser(null);
+      setStatus("anonymous");
+    };
+    window.addEventListener(LOGOUT_EVENT, onLogout);
+    return () => window.removeEventListener(LOGOUT_EVENT, onLogout);
+  }, [refresh, setUser]);
+
+  useEffect(() => {
+    if (status !== "authenticated") return;
+    const id = setInterval(reloadUser, RECHECK_MS);
+    window.addEventListener("focus", reloadUser);
+    return () => {
+      clearInterval(id);
+      window.removeEventListener("focus", reloadUser);
+    };
+  }, [status, reloadUser]);
+
+  const handleAuth = useCallback(
+    ({ token, user }) => {
+      setToken(token);
+      setUser(user);
+      setStatus("authenticated");
+      return user;
+    },
+    [setUser],
+  );
+
+  const login = useCallback(
+    async (username, password) =>
+      handleAuth(await api("/api/auth/login", { method: "POST", body: { username, password } })),
+    [handleAuth],
+  );
+
+  const register = useCallback(
+    async (username, password) =>
+      handleAuth(await api("/api/auth/register", { method: "POST", body: { username, password } })),
+    [handleAuth],
+  );
+
+  /** Entrar só com o código da família + nome (cria o membro na primeira vez). */
+  const loginWithFamilyCode = useCallback(
+    async (inviteCode, name) =>
+      handleAuth(await api("/api/auth/family", { method: "POST", body: { inviteCode, name } })),
+    [handleAuth],
+  );
+
+  /** reason: "removed" quando a pessoa foi removida da família (o login mostra um aviso). */
+  const logout = useCallback(
+    (reason) => {
+      setToken(null);
+      setUser(null);
+      setStatus(reason === "removed" ? "removed" : "signedOut");
+    },
+    [setUser],
+  );
+
+  const value = useMemo(
+    () => ({ user, status, setUser, login, register, loginWithFamilyCode, logout, refresh, reloadUser }),
+    [user, status, setUser, login, register, loginWithFamilyCode, logout, refresh, reloadUser],
+  );
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+}
+
+export function useAuth() {
+  const ctx = useContext(AuthContext);
+  if (!ctx) throw new Error("useAuth tem de ser usado dentro de <AuthProvider>");
+  return ctx;
+}

@@ -1,0 +1,192 @@
+# 🛒 Carrinho — lista de compras da família
+
+Lista de compras partilhada por família, separada por mercado (Pingo Doce, Continente, Intermarché, Lidl, Aldi, Mercadona, Auchan e mercados próprios), com os logótipos de cada mercado, com calculadora de preços, histórico de gastos e previsão para a próxima ida.
+
+| Parte    | Tecnologia                                                   | Pasta       |
+| -------- | ------------------------------------------------------------ | ----------- |
+| Frontend | Next.js 15 (App Router) + React 19, Tailwind 4, Framer Motion, SWR | `frontend/` |
+| Backend  | Java 21 + Spring Boot 3.3 (Web, JPA, Security/JWT, Validation) | `backend/`  |
+| Base de dados | H2 em ficheiro (desenvolvimento) · PostgreSQL (produção) | —           |
+
+---
+
+## Como correr
+
+**Requisitos:** Node 20+ e **JDK 21**. Não é preciso instalar o Maven: o projeto usa o *Maven Wrapper* (`mvnw`).
+
+Instalar o JDK 21 no Windows (depois feche e reabra o terminal):
+
+```powershell
+winget install EclipseAdoptium.Temurin.21.JDK
+java -version   # deve mostrar 21
+```
+
+Abra **dois terminais**:
+
+```powershell
+# Terminal 1 — Backend → http://localhost:8080
+cd backend
+.\mvnw.cmd spring-boot:run          # Linux/macOS: ./mvnw spring-boot:run
+
+# Terminal 2 — Frontend → http://localhost:3001
+cd frontend
+npm install
+npm run dev -- -p 3001
+```
+
+> No PowerShell do Windows use `;` em vez de `&&` para encadear comandos, e `.\` antes de `mvnw.cmd`.
+
+O frontend encaminha `/api/*` para o backend (ver `frontend/next.config.mjs`), por isso não há configuração de CORS a fazer em desenvolvimento.
+
+Testes do backend: `./mvnw test` (teste de integração com o fluxo completo: registo → família → lista → riscar → finalizar → histórico/preços → isolamento entre famílias).
+
+### Produção
+
+Backend com `SPRING_PROFILES_ACTIVE=prod` e as variáveis:
+
+| Variável | Para quê |
+| --- | --- |
+| `DATABASE_URL`, `DATABASE_USER`, `DATABASE_PASSWORD` | PostgreSQL |
+| `JWT_SECRET` | segredo dos tokens (mín. 32 caracteres aleatórios) — **obrigatório mudar** |
+| `CORS_ORIGINS` | domínio do site, ex.: `https://carrinho.pt` |
+
+Frontend: `BACKEND_URL` e `NEXT_PUBLIC_SITE_URL` (ver `frontend/.env.example`).
+
+---
+
+## Estrutura de pastas
+
+Os dois lados estão organizados **por funcionalidade**: tudo o que diz respeito a "listas" está junto, tudo o que diz respeito a "compras" está junto, etc. Para mexer numa funcionalidade, normalmente só precisa de abrir uma pasta.
+
+### Backend — `backend/src/main/java/com/carrinho/`
+
+```
+auth/      Registo, login, JWT (JwtService, JwtAuthFilter)
+user/      Entidade User + repositório
+family/    Família/casa, código de convite, membros
+store/     Mercados (globais + personalizados por família)
+list/      Listas e itens (adicionar, riscar, mover de mercado, preço)
+trip/      "Finalizar compra": histórico de compras e estatísticas de gastos
+savedlist/ Listas base guardadas (uma por mercado) para começar listas novas
+price/     Histórico de preços: estimativas e comparação entre mercados
+config/    Segurança, CORS, propriedades, mercados pré-carregados (StoreSeeder)
+common/    Erros da API, utilizador atual, utilitários de texto
+```
+
+Cada pasta de funcionalidade segue o mesmo padrão:
+`Entidade.java` → `EntidadeRepository.java` → `EntidadeService.java` (regras de negócio) → `EntidadeController.java` (endpoints) + `EntidadeDtos.java` (formatos de pedido/resposta).
+
+### Frontend — `frontend/src/`
+
+```
+app/                      Rotas (cada pasta = um URL)
+  (auth)/entrar, criar-conta   Login e registo ("/" redireciona para /entrar — ver next.config.mjs)
+  app/                    Área privada (/app), protegida pelo AuthGuard
+    page.js               As listas
+    lista/[id]/page.js    Uma lista: separadores por mercado, calculadora, finalizar
+    historico/            Gastos por mercado + últimas compras
+    precos/               Comparação de preços
+    familia/              Convite, membros, mercados, sair
+    boas-vindas/          Criar ou entrar numa família
+  manifest.js, robots.js, sitemap.js, icon.svg   SEO / PWA
+
+components/
+  ui/         Peças genéricas: Button, Input, BottomSheet, Toast, Card, …
+  layout/     AppShell, AuthGuard, BottomNav, PageHeader
+  items/      Itens da lista: ItemRow, ItemSheet (calculadora), StoreTabs, CartBar, CheckoutSheet, …
+  lists/      Cartões e formulários de listas
+  stores/     StoreBadge, StorePicker, NewStoreSheet
+  history/    Cartões de estatísticas e talão
+  auth/       Formulário de login/registo
+
+hooks/        useApi (leitura de dados via SWR) · useListActions (ações com atualização otimista)
+context/      AuthContext (sessão do utilizador)
+lib/          api.js (cliente HTTP) · format.js (euros, datas) · totals.js (cálculos da calculadora) · stores.js
+```
+
+**Temas (Moderno, Moderno escuro, Cartoon):** escolhidos em Família → Aparência e guardados no dispositivo.
+- Todas as cores, cantos, sombras e fontes de cada tema estão em `frontend/src/app/globals.css`, com nomes **por função** (`bg-canvas`, `text-fg`, `bg-primary`, `bg-accent-fill`, `rounded-card`…). Para mudar o visual de um tema, mexa só nesse ficheiro.
+- Lista de temas e arranque sem "piscar": `frontend/src/lib/theme.js`; estado: `frontend/src/context/ThemeContext.js`; seletor: `frontend/src/components/settings/ThemePicker.js`.
+- Diferenças de estrutura usam as variantes `cartoon:` e `moderno:` (ex.: `moderno:hidden`). Emojis só aparecem no Cartoon, através de `components/ui/ThemedIcon.js` (no Moderno mostra um ícone).
+
+**Mercados e logótipos:**
+- Lista de mercados predefinidos: `backend/.../config/StoreSeeder.java` (é sincronizada a cada arranque; mercados retirados, como o Minipreço → Auchan, são fundidos no substituto).
+- Logótipos: ficheiros em `frontend/public/logos/` + uma linha em `frontend/src/lib/storeLogos.js`. Para trocar um logótipo basta substituir o ficheiro (de preferência um ícone quadrado).
+
+---
+
+## API (resumo)
+
+Todas as rotas (exceto `/api/auth/*`) exigem `Authorization: Bearer <token>`.
+
+| Método | Rota | Descrição |
+| --- | --- | --- |
+| POST | `/api/auth/register`, `/api/auth/login` | Criar conta / entrar com utilizador e senha → `{ token, user }` |
+| POST | `/api/auth/family` | Entrar só com `{ inviteCode, name }` (cria o membro na 1.ª vez) → `{ token, user }` |
+| GET | `/api/me` | Utilizador atual |
+| GET/POST | `/api/families/me`, `/api/families`, `/api/families/join`, `/api/families/leave` | Família (entrar com código = pedido pendente) |
+| PATCH | `/api/families/me` | Só o responsável: mudar o nome da casa |
+| POST/DELETE | `/api/families/members/{id}/approve`, `/api/families/members/{id}` | Só o responsável: aprovar / recusar ou remover membro |
+| GET/POST | `/api/stores` | Mercados visíveis / criar mercado da família |
+| GET/POST | `/api/lists` | Listas da família / criar |
+| GET/PATCH/DELETE | `/api/lists/{id}` | Detalhe (itens com estimativa de preço) / renomear / eliminar |
+| POST | `/api/lists/{id}/items` | Adicionar item |
+| PATCH/DELETE | `/api/items/{id}` | Editar (riscar, preço, quantidade, mudar de mercado) / remover |
+| POST | `/api/lists/{id}/checkout` | Finalizar compra num mercado (`{ storeId }`) |
+| GET | `/api/trips`, `/api/trips/{id}` | Histórico de compras |
+| GET | `/api/stats` | Gastos do mês e por mercado, previsão da próxima ida |
+| GET | `/api/prices?q=` | Último preço de cada produto em cada mercado |
+| GET | `/api/items/open` | Resumo dos itens em todas as listas da família (aviso de item noutro mercado) |
+| POST | `/api/lists/{id}/save` | Guarda a lista como "lista base" do seu mercado (substitui a anterior) |
+| GET | `/api/saved-lists` | Listas base guardadas; ao criar uma lista use `savedListId` para copiar os itens |
+
+### Tipos de lista
+
+- **Lista de um mercado** (ícone = logótipo, ex.: Pingo Doce): todos os itens são desse mercado. Não há separadores nem troca de mercado; o backend garante a regra (itens novos vão sempre para esse mercado e não se pode mudá-los). Ao mudar uma lista para um mercado, todos os itens passam para ele. No arranque, `list/StoreListSync.java` corrige listas antigas que não cumpram a regra.
+- **Sem preferência** (ícone 🛒): cada item pode ir para um mercado diferente, com separadores por mercado.
+
+### Item repetido noutro mercado
+
+Ao adicionar um produto que já está numa lista da família (ex.: «Arroz» no Pingo Doce e agora no Continente), aparece um aviso (`components/items/DuplicateSheet.js`) com:
+- onde já está e em que quantidade;
+- o último preço pago em cada mercado e quanto se poupa no mais barato;
+- **Mover** (tira do outro mercado e adiciona aqui, com o nome e a quantidade que tinha), **Ficar nos dois mercados** ou **Cancelar** (o texto fica no campo).
+
+A comparação de nomes ignora maiúsculas e acentos (`lib/text.js` no frontend = `TextUtils.normalize` no backend).
+
+### Lista base
+
+No menu ⋯ de uma lista: **Guardar como lista base**. Fica uma por mercado (e uma para "sem preferência"); guardar de novo substitui. Ao criar uma lista nova desse mercado, a app pergunta **"Usar a última lista guardada?"** e copia os itens (por marcar, sem preço).
+
+### Responsável da família
+
+- Quem cria a família é o **responsável**. Famílias antigas recebem um automaticamente no arranque (`family/FamilyOwnerSync.java`: o membro mais antigo com conta).
+- Quem entra com o código (com conta ou só com o nome) fica **à espera de aprovação** e não vê as listas até o responsável aprovar.
+- Em Família, o responsável vê **Pedidos para entrar** (Aprovar / Recusar), pode **remover** membros e **renomear a casa**. Há um contador no separador Família e um aviso na página das listas.
+- A app confirma o estado da sessão a cada 15 s (`context/AuthContext.js`), por isso a aprovação ou a remoção chegam ao telemóvel da pessoa sem recarregar.
+- Se o responsável sair da família, a função passa ao membro aprovado mais antigo com conta.
+
+### Formas de entrar
+
+1. **Utilizador e senha** — quem cria a família (em "Criar conta").
+2. **Código da família + nome** — para os restantes membros, sem conta. O link `/entrar?codigo=XXXXXX` (botão "Convidar" na página Família) abre o login já com o código preenchido.
+   - O mesmo nome (sem diferenciar maiúsculas/acentos) volta a entrar na mesma conta, em qualquer telemóvel.
+   - Um nome que pertença a uma conta com senha é recusado, para não contornar a senha dessa pessoa.
+   - Quem entra por código não pode "Sair da família" (não teria forma de voltar a entrar); usa "Terminar sessão".
+   - O código funciona como a senha da família: partilhe-o só com quem confia.
+
+### Como funciona a "previsão"
+
+1. Na lista, anota o preço de um item (ex.: leite 0,89 €).
+2. Ao **finalizar a compra** num mercado, os itens riscados vão para o histórico e cada preço é guardado (`price_record`).
+3. Na próxima vez que adicionar "leite", o item aparece com **~0,89 €** (último preço nesse mercado, ou noutro se não houver).
+4. Cada mercado mostra **"costuma gastar X"** = média das últimas 3 compras lá.
+
+---
+
+## Ideias para o futuro
+
+- **Open Food Facts** (API gratuita): ler o código de barras com a câmara e preencher o nome do produto.
+- **Tempo real com WebSocket/SSE** em vez de atualizar a cada 5 s.
+- **Migrações com Flyway** antes de ir para produção (hoje o Hibernate cria as tabelas com `ddl-auto: update`).
+- Categorias (frutas, limpeza…) para ordenar os itens pela disposição do mercado.

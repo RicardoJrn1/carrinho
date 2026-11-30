@@ -1,0 +1,367 @@
+"use client";
+
+import { AnimatePresence, motion } from "framer-motion";
+import { Carrot, CircleAlert, MoreHorizontal, ShoppingCart } from "lucide-react";
+import { useParams, useRouter } from "next/navigation";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useSWRConfig } from "swr";
+import AddItemBar from "@/components/items/AddItemBar";
+import CartBar from "@/components/items/CartBar";
+import CheckoutSheet from "@/components/items/CheckoutSheet";
+import DuplicateSheet from "@/components/items/DuplicateSheet";
+import ItemSheet from "@/components/items/ItemSheet";
+import StoreGroup from "@/components/items/StoreGroup";
+import StoreTabs, { ALL_TAB } from "@/components/items/StoreTabs";
+import PageHeader from "@/components/layout/PageHeader";
+import ListFormSheet from "@/components/lists/ListFormSheet";
+import ListMenuSheet from "@/components/lists/ListMenuSheet";
+import StoreBadge from "@/components/stores/StoreBadge";
+import StorePicker from "@/components/stores/StorePicker";
+import BottomSheet from "@/components/ui/BottomSheet";
+import EmptyState from "@/components/ui/EmptyState";
+import ThemedIcon from "@/components/ui/ThemedIcon";
+import { PageLoader } from "@/components/ui/Spinner";
+import { useToast } from "@/components/ui/Toast";
+import { SAVED_LISTS_KEY, useList, useOpenItems, useSavedLists, useStats, useStores } from "@/hooks/useApi";
+import { useListActions } from "@/hooks/useListActions";
+import { api } from "@/lib/api";
+import { formatEuro, formatShortDate } from "@/lib/format";
+import { findStore, storeKey } from "@/lib/stores";
+import { normalizeName } from "@/lib/text";
+import { computeTotals } from "@/lib/totals";
+
+export default function ListPage() {
+  const { id } = useParams();
+  const router = useRouter();
+  const toast = useToast();
+
+  const { data: list, error, mutate } = useList(id);
+  const { data: stores = [] } = useStores();
+  const { data: stats } = useStats();
+  const { data: openItems } = useOpenItems();
+  const { data: savedLists = [] } = useSavedLists();
+  // Lista base já guardada para o mercado desta lista (se existir, guardar = atualizar).
+  const savedForList = list ? savedLists.find((s) => (s.storeId ?? null) === (list.storeId ?? null)) : null;
+  const actions = useListActions(id, mutate);
+  const { mutate: globalMutate } = useSWRConfig();
+
+  const [tab, setTab] = useState(ALL_TAB);
+  const [addStoreId, setAddStoreId] = useState(null);
+  const [editing, setEditing] = useState(null);
+  const [checkoutKey, setCheckoutKey] = useState(null);
+  const [pickingStore, setPickingStore] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [renaming, setRenaming] = useState(false);
+  const [duplicate, setDuplicate] = useState(null); // aviso de item repetido: { ..., resolve }
+
+  // Objeto estável para o formulário de renomear não ser reposto a cada atualização automática.
+  const listInfo = useMemo(
+    () => (list ? { name: list.name, storeId: list.storeId ?? null } : null),
+    [list?.name, list?.storeId], // eslint-disable-line react-hooks/exhaustive-deps
+  );
+
+  // Lista "de um mercado": todos os itens são desse mercado (sem separadores nem troca de mercado).
+  // Lista "sem preferência" (🛒): cada item pode ir para um mercado diferente.
+  const isStoreList = list?.storeId != null;
+
+  const storeOf = useCallback((storeId) => findStore(stores, storeId), [stores]);
+
+  // Agrupa os itens por mercado, pela ordem dos mercados (e "Sem mercado" no fim).
+  const groups = useMemo(() => {
+    if (!list) return [];
+    const byKey = new Map();
+    for (const item of list.items) {
+      const key = storeKey(item.storeId);
+      if (!byKey.has(key)) byKey.set(key, []);
+      byKey.get(key).push(item);
+    }
+    const order = [...stores.map((s) => storeKey(s.id)), "none"];
+    return [...byKey.entries()]
+      .sort(([a], [b]) => order.indexOf(a) - order.indexOf(b))
+      .map(([key, items]) => {
+        const store = storeOf(items[0].storeId);
+        return { key, store, items, total: items.length, checked: items.filter((i) => i.checked).length };
+      });
+  }, [list, stores, storeOf]);
+
+  // Numa lista de um mercado há um único grupo, sempre ativo.
+  // Noutras, o grupo ativo é o separador escolhido; se ficou vazio (ex.: após finalizar), volta a "Todos".
+  const activeGroup = isStoreList
+    ? (groups.find((g) => g.key === storeKey(list.storeId)) ?? groups[0])
+    : groups.find((g) => g.key === tab);
+  useEffect(() => {
+    if (list && tab !== ALL_TAB && !activeGroup) setTab(ALL_TAB);
+  }, [list, tab, activeGroup]);
+
+  const changeTab = (key) => {
+    setTab(key);
+    const group = groups.find((g) => g.key === key);
+    if (group) setAddStoreId(group.store.id);
+  };
+
+  const scopeItems = activeGroup ? activeGroup.items : list?.items || [];
+  const totals = computeTotals(scopeItems);
+  const usualSpend = activeGroup
+    ? stats?.stores?.find((s) => s.storeId === activeGroup.store.id)?.nextTripEstimate
+    : undefined;
+
+  /**
+   * Antes de adicionar: se o mesmo produto já está numa lista da família (nesta ou noutra),
+   * mostra um aviso. Devolve true se adicionou e false se a pessoa cancelou.
+   */
+  const handleAdd = (draft) => {
+    const key = normalizeName(draft.name);
+    const here = list.items
+      .filter((i) => normalizeName(i.name) === key)
+      .map((i) => ({ ...i, listId: list.id, listName: list.name }));
+    const elsewhere = (openItems || []).filter((i) => i.key === key && i.listId !== list.id);
+    const matches = [...here, ...elsewhere];
+
+    if (matches.length === 0) {
+      actions.add(draft);
+      return true;
+    }
+    return new Promise((resolve) => {
+      setDuplicate({ name: draft.name, targetStoreId: draft.storeId ?? null, listId: list.id, matches, draft, resolve });
+    });
+  };
+
+  /**
+   * Fecha o aviso de item repetido.
+   *  "add"    → adiciona aqui e mantém nos outros mercados
+   *  "move"   → tira dos outros mercados e adiciona aqui (com a quantidade que lá tinha)
+   *  "cancel" → não adiciona (o texto fica no campo)
+   */
+  const closeDuplicate = async (action) => {
+    if (!duplicate) return;
+    const { draft, matches, targetStoreId, resolve } = duplicate;
+    setDuplicate(null);
+    if (action === "cancel") return resolve(false);
+
+    if (action === "move") {
+      const moving = matches.filter((m) => (m.storeId ?? null) !== (targetStoreId ?? null));
+      const keepQuantity = moving.length === 1 && Number(draft.quantity) === 1;
+      // Ao mover um só item, mantém o nome e a quantidade que tinha no outro mercado.
+      actions.add(
+        keepQuantity
+          ? { ...draft, name: moving[0].name, quantity: Number(moving[0].quantity), unit: moving[0].unit }
+          : draft,
+      );
+      try {
+        await Promise.all(
+          moving.map((m) => (m.listId === list.id ? actions.remove(m) : api(`/api/items/${m.id}`, { method: "DELETE" }))),
+        );
+        globalMutate((key) => typeof key === "string" && /^\/api\/(lists|items)/.test(key));
+        const from = [...new Set(moving.map((m) => storeOf(m.storeId).name))].join(" e ");
+        const to = targetStoreId != null ? `o ${storeOf(targetStoreId).name}` : "esta lista";
+        toast(`«${draft.name}» passou do ${from} para ${to}`);
+      } catch (e) {
+        toast(e.message, "error");
+      }
+      return resolve(true);
+    }
+
+    actions.add(draft);
+    resolve(true);
+  };
+
+  /** Guarda a lista atual como "lista base" do seu mercado (substitui a anterior). */
+  const saveTemplate = async () => {
+    setMenuOpen(false);
+    try {
+      const saved = await api(`/api/lists/${id}/save`, { method: "POST" });
+      globalMutate(SAVED_LISTS_KEY);
+      const where = list.storeId != null ? `do ${storeOf(list.storeId).name}` : "sem preferência";
+      toast(`Lista base ${where} ${savedForList ? "atualizada" : "guardada"} · ${saved.itemCount} itens`);
+    } catch (e) {
+      toast(e.message, "error");
+    }
+  };
+
+  const checkoutGroup = groups.find((g) => g.key === checkoutKey);
+  const checkoutItems = checkoutGroup?.items.filter((i) => i.checked) || [];
+
+  const confirmCheckout = async (storeId) => {
+    const trip = await actions.checkout(storeId);
+    if (trip) {
+      setCheckoutKey(null);
+      toast(`Compra guardada · ${storeOf(storeId).name} · ${formatEuro(trip.total)}`);
+    }
+  };
+
+  const renameList = async ({ name, storeId }) => {
+    try {
+      const body = storeId != null ? { name, storeId } : { name, clearStore: true, emoji: "🛒" };
+      await api(`/api/lists/${id}`, { method: "PATCH", body });
+      mutate();
+      return true;
+    } catch (e) {
+      toast(e.message, "error");
+      return false;
+    }
+  };
+
+  const deleteList = async () => {
+    try {
+      await api(`/api/lists/${id}`, { method: "DELETE" });
+      router.replace("/app");
+    } catch (e) {
+      toast(e.message, "error");
+    }
+  };
+
+  if (error) {
+    return (
+      <EmptyState emoji="🙈" icon={CircleAlert} title="Não foi possível abrir a lista" text={error.message}>
+        <button onClick={() => router.push("/app")} className="font-strong text-link underline">
+          Voltar às listas
+        </button>
+      </EmptyState>
+    );
+  }
+  if (!list) return <PageLoader />;
+
+  return (
+    <>
+      <PageHeader
+        backHref="/app"
+        subtitle={
+          list.storeId != null ? (
+            <span className="inline-flex items-center gap-1.5">
+              <StoreBadge store={storeOf(list.storeId)} size={18} />
+              {storeOf(list.storeId).name} · {list.items.length} itens
+            </span>
+          ) : (
+            <span className="inline-flex items-center gap-1.5">
+              <ThemedIcon emoji="🛒" icon={ShoppingCart} iconClassName="h-4 w-4" />
+              {list.items.length} itens
+            </span>
+          )
+        }
+        title={list.name}
+        action={
+          <button
+            onClick={() => setMenuOpen(true)}
+            className="flex h-11 w-11 items-center justify-center rounded-control bg-surface shadow-soft ring-1 ring-line"
+            aria-label="Opções da lista"
+          >
+            <MoreHorizontal className="h-5 w-5" />
+          </button>
+        }
+      />
+
+      <div className="sticky top-0 z-20 -mx-4 space-y-3 bg-canvas/85 px-4 pt-2 pb-3 backdrop-blur-md">
+        {!isStoreList && groups.length > 0 && (
+          <StoreTabs tabs={groups} active={tab} onChange={changeTab} totalCount={list.items.length} />
+        )}
+        <AddItemBar
+          storeId={isStoreList ? list.storeId : addStoreId}
+          stores={stores}
+          onAdd={handleAdd}
+          onPickStore={isStoreList ? undefined : () => setPickingStore(true)}
+        />
+      </div>
+
+      {list.items.length === 0 ? (
+        <EmptyState
+          emoji="🥕"
+          icon={Carrot}
+          title="Lista vazia"
+          text={
+            isStoreList
+              ? `Escreva acima o que precisa no ${storeOf(list.storeId).name}.`
+              : "Escreva acima o que precisa. Toque no círculo para escolher o mercado de cada item."
+          }
+        />
+      ) : (
+        <motion.div layout className="mt-2 space-y-5">
+          <AnimatePresence mode="popLayout">
+            {(activeGroup ? [activeGroup] : groups).map((g) => (
+              <StoreGroup
+                key={g.key}
+                store={g.store}
+                items={g.items}
+                showHeader={!activeGroup}
+                onToggle={actions.toggle}
+                onOpen={setEditing}
+                onCheckout={() => setCheckoutKey(g.key)}
+              />
+            ))}
+          </AnimatePresence>
+        </motion.div>
+      )}
+
+      {list.items.length > 0 && (
+        <CartBar
+          totals={totals}
+          usualSpend={usualSpend}
+          onCheckout={activeGroup ? () => setCheckoutKey(activeGroup.key) : undefined}
+        />
+      )}
+
+      <ItemSheet
+        item={editing}
+        stores={stores}
+        lockedStore={isStoreList ? storeOf(list.storeId) : null}
+        onClose={() => setEditing(null)}
+        onSave={actions.update}
+        onDelete={actions.remove}
+      />
+
+      <DuplicateSheet
+        duplicate={duplicate}
+        stores={stores}
+        onConfirm={() => closeDuplicate("add")}
+        onMove={() => closeDuplicate("move")}
+        onCancel={() => closeDuplicate("cancel")}
+      />
+
+      <CheckoutSheet
+        store={checkoutGroup && checkoutItems.length ? checkoutGroup.store : null}
+        items={checkoutItems}
+        onClose={() => setCheckoutKey(null)}
+        onConfirm={confirmCheckout}
+      />
+
+      <BottomSheet open={pickingStore} onClose={() => setPickingStore(false)} title="Adicionar itens em…">
+        <StorePicker
+          stores={stores}
+          value={addStoreId}
+          onChange={(storeId) => {
+            setAddStoreId(storeId);
+            setPickingStore(false);
+          }}
+        />
+      </BottomSheet>
+
+      <ListMenuSheet
+        open={menuOpen}
+        onClose={() => setMenuOpen(false)}
+        onRename={() => {
+          setMenuOpen(false);
+          setRenaming(true);
+        }}
+        onSaveTemplate={saveTemplate}
+        hasSaved={Boolean(savedForList)}
+        saveHint={
+          savedForList
+            ? `Substitui a lista guardada a ${formatShortDate(savedForList.savedAt)} (${savedForList.itemCount} itens) pelos itens atuais.`
+            : `Ao criar uma lista ${
+                list.storeId != null ? `do ${storeOf(list.storeId).name}` : "sem preferência"
+              }, pode começar com estes itens.`
+        }
+        onDelete={deleteList}
+      />
+
+      <ListFormSheet
+        open={renaming}
+        onClose={() => setRenaming(false)}
+        initial={listInfo}
+        title="Editar lista"
+        submitLabel="Guardar"
+        onSubmit={renameList}
+      />
+
+    </>
+  );
+}

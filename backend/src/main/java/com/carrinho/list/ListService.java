@@ -1,0 +1,289 @@
+package com.carrinho.list;
+
+import java.math.BigDecimal;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.carrinho.common.ApiException;
+import com.carrinho.common.CurrentUser;
+import com.carrinho.common.TextUtils;
+import com.carrinho.family.Family;
+import com.carrinho.list.ListDtos.CreateItemRequest;
+import com.carrinho.list.ListDtos.CreateListRequest;
+import com.carrinho.list.ListDtos.ItemDto;
+import com.carrinho.list.ListDtos.ListDetailDto;
+import com.carrinho.list.ListDtos.ListSummaryDto;
+import com.carrinho.list.ListDtos.OpenItemDto;
+import com.carrinho.list.ListDtos.UpdateItemRequest;
+import com.carrinho.list.ListDtos.UpdateListRequest;
+import com.carrinho.price.PriceDtos.Estimate;
+import com.carrinho.price.PriceService;
+import com.carrinho.price.PriceService.EstimateLookup;
+import com.carrinho.savedlist.SavedList;
+import com.carrinho.savedlist.SavedListItem;
+import com.carrinho.savedlist.SavedListRepository;
+import com.carrinho.store.Store;
+import com.carrinho.store.StoreRepository;
+
+@Service
+public class ListService {
+
+    private final ShoppingListRepository lists;
+    private final ListItemRepository items;
+    private final StoreRepository stores;
+    private final PriceService priceService;
+    private final SavedListRepository savedLists;
+    private final CurrentUser currentUser;
+
+    public ListService(ShoppingListRepository lists, ListItemRepository items, StoreRepository stores,
+                       PriceService priceService, SavedListRepository savedLists, CurrentUser currentUser) {
+        this.lists = lists;
+        this.items = items;
+        this.stores = stores;
+        this.priceService = priceService;
+        this.savedLists = savedLists;
+        this.currentUser = currentUser;
+    }
+
+    // ---------- Listas ----------
+
+    @Transactional(readOnly = true)
+    public List<ListSummaryDto> summaries() {
+        Long familyId = currentUser.familyId();
+        Map<Long, long[]> counts = new HashMap<>();
+        for (Object[] row : items.countsByFamily(familyId)) {
+            counts.put((Long) row[0], new long[]{((Number) row[1]).longValue(), ((Number) row[2]).longValue()});
+        }
+        return lists.findByFamilyIdOrderByCreatedAtDesc(familyId).stream()
+                .map(l -> {
+                    long[] c = counts.getOrDefault(l.getId(), new long[]{0, 0});
+                    return new ListSummaryDto(l.getId(), l.getName(), l.getEmoji(), storeIdOf(l), c[0], c[1],
+                            l.getCreatedAt());
+                })
+                .toList();
+    }
+
+    /** Todos os itens nas listas da família (para avisar quando um produto já está noutro mercado). */
+    @Transactional(readOnly = true)
+    public List<OpenItemDto> openItems() {
+        return items.findAllByFamily(currentUser.familyId()).stream()
+                .map(i -> new OpenItemDto(
+                        i.getId(),
+                        i.getName(),
+                        TextUtils.normalize(i.getName()),
+                        i.getQuantity(),
+                        i.getUnit(),
+                        i.getStore() != null ? i.getStore().getId() : null,
+                        i.isChecked(),
+                        i.getList().getId(),
+                        i.getList().getName()))
+                .toList();
+    }
+
+    @Transactional
+    public ListSummaryDto create(CreateListRequest request) {
+        ShoppingList list = new ShoppingList();
+        list.setFamily(currentUser.family());
+        list.setName(request.name().trim());
+        list.setEmoji(request.emoji());
+        list.setStore(request.storeId() != null ? requireStore(request.storeId()) : null);
+        lists.save(list);
+        int copied = request.savedListId() != null ? copySavedItems(list, request.savedListId()) : 0;
+        return new ListSummaryDto(list.getId(), list.getName(), list.getEmoji(), storeIdOf(list), copied, 0,
+                list.getCreatedAt());
+    }
+
+    /** Copia os itens de uma lista base guardada para a lista nova (por marcar, sem preço). */
+    private int copySavedItems(ShoppingList list, Long savedListId) {
+        SavedList saved = savedLists.findById(savedListId).orElseThrow(() -> ApiException.notFound("Lista guardada"));
+        assertSameFamily(saved.getFamily());
+        Long familyId = list.getFamily().getId();
+        var addedBy = currentUser.get();
+        for (SavedListItem s : saved.getItems()) {
+            ListItem item = new ListItem();
+            item.setList(list);
+            item.setName(s.getName());
+            item.setQuantity(s.getQuantity());
+            item.setUnit(s.getUnit());
+            // Lista de um mercado → esse mercado; "sem preferência" → o mercado guardado de cada item.
+            Store store = list.getStore() != null ? list.getStore()
+                    : (s.getStore() != null && s.getStore().isVisibleTo(familyId) ? s.getStore() : null);
+            item.setStore(store);
+            item.setAddedBy(addedBy);
+            items.save(item);
+        }
+        return saved.getItems().size();
+    }
+
+    @Transactional
+    public ListDetailDto update(Long listId, UpdateListRequest request) {
+        ShoppingList list = requireList(listId);
+        if (request.name() != null && !request.name().isBlank()) {
+            list.setName(request.name().trim());
+        }
+        if (request.emoji() != null) {
+            list.setEmoji(request.emoji());
+        }
+        if (Boolean.TRUE.equals(request.clearStore())) {
+            list.setStore(null); // "Sem preferência": os itens mantêm o mercado que já tinham
+        } else if (request.storeId() != null) {
+            Store store = requireStore(request.storeId());
+            list.setStore(store);
+            items.assignStoreToAll(list.getId(), store);
+        }
+        return detail(listId);
+    }
+
+    @Transactional
+    public void delete(Long listId) {
+        ShoppingList list = requireList(listId);
+        items.deleteByListId(list.getId());
+        lists.delete(list);
+    }
+
+    @Transactional(readOnly = true)
+    public ListDetailDto detail(Long listId) {
+        ShoppingList list = requireList(listId);
+        List<ListItem> listItems = items.findByListIdWithDetails(listId);
+        EstimateLookup lookup = priceService.lookup(list.getFamily().getId(),
+                listItems.stream().map(ListItem::getName).toList());
+        List<ItemDto> dtos = listItems.stream().map(i -> toDto(i, lookup)).toList();
+        return new ListDetailDto(list.getId(), list.getName(), list.getEmoji(), storeIdOf(list), dtos);
+    }
+
+    // ---------- Itens ----------
+
+    @Transactional
+    public ItemDto addItem(Long listId, CreateItemRequest request) {
+        ShoppingList list = requireList(listId);
+        ListItem item = new ListItem();
+        item.setList(list);
+        item.setName(request.name().trim());
+        item.setQuantity(request.quantity() != null ? request.quantity() : BigDecimal.ONE);
+        item.setUnit(blankToNull(request.unit()));
+        if (list.getStore() != null) {
+            item.setStore(list.getStore()); // lista "de um mercado": ignora o mercado pedido
+        } else {
+            item.setStore(request.storeId() != null ? requireStore(request.storeId()) : null);
+        }
+        item.setUnitPrice(request.unitPrice());
+        item.setAddedBy(currentUser.get());
+        items.save(item);
+        return toDto(item);
+    }
+
+    @Transactional
+    public ItemDto updateItem(Long itemId, UpdateItemRequest request) {
+        ListItem item = requireItem(itemId);
+        if (request.name() != null && !request.name().isBlank()) {
+            item.setName(request.name().trim());
+        }
+        if (request.quantity() != null) {
+            item.setQuantity(request.quantity());
+        }
+        if (request.unit() != null) {
+            item.setUnit(blankToNull(request.unit()));
+        }
+        boolean changesStore = Boolean.TRUE.equals(request.clearStore()) || request.storeId() != null;
+        Store listStore = item.getList().getStore();
+        if (changesStore && listStore != null && !listStore.getId().equals(request.storeId())) {
+            throw ApiException.badRequest("Esta lista é só do " + listStore.getName()
+                    + ". Para escolher outro mercado, mude o ícone da lista para «Sem preferência».");
+        }
+        if (Boolean.TRUE.equals(request.clearStore())) {
+            item.setStore(null);
+        } else if (request.storeId() != null) {
+            item.setStore(requireStore(request.storeId()));
+        }
+        if (Boolean.TRUE.equals(request.clearPrice())) {
+            item.setUnitPrice(null);
+        } else if (request.unitPrice() != null) {
+            item.setUnitPrice(request.unitPrice());
+        }
+        if (request.checked() != null) {
+            item.setChecked(request.checked());
+        }
+        return toDto(item);
+    }
+
+    @Transactional
+    public void deleteItem(Long itemId) {
+        items.delete(requireItem(itemId));
+    }
+
+    // ---------- Apoio (também usado pelo módulo de compras) ----------
+
+    /** Garante que a lista existe e pertence à família do utilizador. */
+    @Transactional(readOnly = true)
+    public ShoppingList requireList(Long listId) {
+        ShoppingList list = lists.findById(listId).orElseThrow(() -> ApiException.notFound("Lista"));
+        assertSameFamily(list.getFamily());
+        return list;
+    }
+
+    public List<ListItem> itemsOf(Long listId) {
+        return items.findByListIdWithDetails(listId);
+    }
+
+    public void deleteItems(List<ListItem> toDelete) {
+        items.deleteAll(toDelete);
+    }
+
+    private ListItem requireItem(Long itemId) {
+        ListItem item = items.findById(itemId).orElseThrow(() -> ApiException.notFound("Item"));
+        assertSameFamily(item.getList().getFamily());
+        return item;
+    }
+
+    private Store requireStore(Long storeId) {
+        Store store = stores.findById(storeId).orElseThrow(() -> ApiException.notFound("Mercado"));
+        if (!store.isVisibleTo(currentUser.familyId())) {
+            throw ApiException.forbidden();
+        }
+        return store;
+    }
+
+    private void assertSameFamily(Family owner) {
+        if (!owner.getId().equals(currentUser.familyId())) {
+            throw ApiException.forbidden();
+        }
+    }
+
+    private ItemDto toDto(ListItem item) {
+        EstimateLookup lookup = priceService.lookup(item.getList().getFamily().getId(), List.of(item.getName()));
+        return toDto(item, lookup);
+    }
+
+    private static ItemDto toDto(ListItem item, EstimateLookup lookup) {
+        Long storeId = item.getStore() != null ? item.getStore().getId() : null;
+        Estimate estimate = item.getUnitPrice() == null
+                ? lookup.estimate(item.getName(), storeId).orElse(null)
+                : null;
+        var addedBy = item.getAddedBy();
+        return new ItemDto(
+                item.getId(),
+                item.getName(),
+                item.getQuantity(),
+                item.getUnit(),
+                storeId,
+                item.isChecked(),
+                item.getUnitPrice(),
+                item.lineTotal(),
+                estimate != null ? estimate.unitPrice() : null,
+                estimate != null && estimate.fromOtherStore(),
+                addedBy != null ? addedBy.getName() : null,
+                addedBy != null ? addedBy.getAvatarColor() : null);
+    }
+
+    private static Long storeIdOf(ShoppingList list) {
+        return list.getStore() != null ? list.getStore().getId() : null;
+    }
+
+    private static String blankToNull(String value) {
+        return value == null || value.isBlank() ? null : value.trim();
+    }
+}

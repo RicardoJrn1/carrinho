@@ -1,0 +1,256 @@
+@import "tailwindcss";
+
+/*
+ * ============================================================
+ *  TEMAS
+ * ============================================================
+ * Cada tema define as mesmas variáveis (por FUNÇÃO, não por cor).
+ * Os componentes usam só estes nomes — ex.: bg-canvas, text-fg, bg-primary,
+ * rounded-card — por isso mudar um tema é mexer só neste ficheiro.
+ *
+ *   data-theme="moderno"         (predefinido) neutro, sério, premium
+ *   data-theme="moderno-escuro"  o mesmo, escuro
+ *   data-theme="cartoon"         pastel, arredondado, com emojis
+ *
+ * O tema é escolhido em Família → Aparência (ver src/lib/theme.js).
+ *
+ * Variantes para diferenças de estrutura entre temas:
+ *   cartoon:hidden   → esconde no tema Cartoon
+ *   moderno:hidden   → esconde nos temas Moderno (claro e escuro)
+ */
+
+@custom-variant cartoon (&:where([data-theme="cartoon"], [data-theme="cartoon"] *));
+@custom-variant moderno (&:where([data-theme^="moderno"], [data-theme^="moderno"] *));
+
+/* ---------- Moderno (predefinido) ---------- */
+:root,
+[data-theme="moderno"] {
+  color-scheme: light;
+
+  --canvas: #f6f6f4; /* fundo da página */
+  --surface: #ffffff; /* cartões, painéis, campos */
+  --soft: #f3f2ef; /* preenchimento suave (chips, secções) */
+  --subtle: #ebeae6; /* preenchimento um pouco mais forte */
+  --line: #e4e3df; /* contornos */
+  --fg: #151515; /* texto principal */
+  --fg-2: #5b5a55; /* texto secundário */
+  --fg-3: #8e8c86; /* texto discreto */
+
+  --primary: #151515; /* botão principal */
+  --on-primary: #ffffff;
+  --accent: #1f6e4a; /* sucesso: riscado, barras de progresso */
+  --accent-fill: #1f6e4a; /* fundo de "Finalizar", visto */
+  --on-accent: #ffffff;
+  --accent-soft: #e7f1eb;
+  --selected: #ebeae6; /* opção / separador escolhido */
+  --focus: #151515; /* contorno de foco e de seleção */
+  --highlight: #f3f2ef; /* calculadora, avisos */
+  --tile: #efeeea; /* fundo dos ícones das listas */
+  --tint-1: #ffffff; /* cartões de resumo */
+  --tint-2: #ffffff;
+  --hero-from: #ffffff;
+  --hero-to: #ffffff;
+  --danger: #b42318;
+  --danger-soft: #fbeceb;
+  --link: #151515;
+
+  --r-control: 0.625rem;
+  --r-card: 0.875rem;
+  --r-sheet: 1.25rem;
+  --r-tile: 24%;
+
+  --sh-soft: 0 1px 2px rgb(0 0 0 / 0.04), 0 0 0 1px rgb(0 0 0 / 0.02);
+  --sh-lift: 0 10px 30px -12px rgb(0 0 0 / 0.18), 0 0 0 1px rgb(0 0 0 / 0.03);
+
+  --ff-sans: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
+  --ff-display: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
+  --fw-strong: 560;
+  --fw-meta: 450;
+  --fw-heading: 600;
+  --ls-heading: -0.022em;
+}
+
+/* ---------- Moderno escuro ---------- */
+[data-theme="moderno-escuro"] {
+  color-scheme: dark;
+
+  --canvas: #0d0d0e;
+  --surface: #161617;
+  --soft: #1c1c1e;
+  --subtle: #252527;
+  --line: #2b2b2e;
+  --fg: #f2f2f0;
+  --fg-2: #b1b0aa;
+  --fg-3: #7d7c77;
+
+  --primary: #f2f2f0;
+  --on-primary: #0d0d0e;
+  --accent: #4cc38a;
+  --accent-fill: #3aa776;
+  --on-accent: #0d0d0e;
+  --accent-soft: #15291f;
+  --selected: #262628;
+  --focus: #f2f2f0;
+  --highlight: #1c1c1e;
+  --tile: #222224;
+  --tint-1: #161617;
+  --tint-2: #161617;
+  --hero-from: #161617;
+  --hero-to: #161617;
+  --danger: #f97066;
+  --danger-soft: #2c1816;
+  --link: #f2f2f0;
+
+  --sh-soft: 0 0 0 1px rgb(255 255 255 / 0.02);
+  --sh-lift: 0 16px 40px -14px rgb(0 0 0 / 0.7), 0 0 0 1px rgb(255 255 255 / 0.04);
+}
+
+/* ---------- Cartoon (o visual original, pastel) ---------- */
+[data-theme="cartoon"] {
+  color-scheme: light;
+
+  --canvas: #fff8f1;
+  --surface: #ffffff;
+  --soft: #fff8f1;
+  --subtle: #fcefe3;
+  --line: #f1e4d8;
+  --fg: #4a3b36;
+  --fg-2: #7d6c64;
+  --fg-3: #a8988f;
+
+  --primary: #f7b9b1;
+  --on-primary: #4a3b36;
+  --accent: #7fbf8e;
+  --accent-fill: #c4e7cc;
+  --on-accent: #4a3b36;
+  --accent-soft: #e5f5e8;
+  --selected: #fde4e0;
+  --focus: #e98f86;
+  --highlight: #fff4d4;
+  --tile: #fdd5bd;
+  --tint-1: #f0eafa;
+  --tint-2: #e6f0fb;
+  --hero-from: #fde4e0;
+  --hero-to: #f0eafa;
+  --danger: #d9776e;
+  --danger-soft: #fde4e0;
+  --link: #e98f86;
+
+  --r-control: 1rem;
+  --r-card: 1.75rem;
+  --r-sheet: 2rem;
+  --r-tile: 28%;
+
+  --sh-soft: 0 6px 24px -10px rgb(150 100 80 / 0.25);
+  --sh-lift: 0 14px 34px -14px rgb(150 100 80 / 0.38);
+
+  --ff-sans: var(--font-nunito), ui-rounded, system-ui, sans-serif;
+  --ff-display: var(--font-fredoka), var(--font-nunito), ui-rounded, sans-serif;
+  --fw-strong: 700;
+  --fw-meta: 600;
+  --fw-heading: 600;
+  --ls-heading: 0;
+}
+
+/* Tokens do Tailwind ligados às variáveis do tema ativo */
+@theme inline {
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-soft: var(--soft);
+  --color-subtle: var(--subtle);
+  --color-line: var(--line);
+  --color-fg: var(--fg);
+  --color-fg-2: var(--fg-2);
+  --color-fg-3: var(--fg-3);
+  --color-primary: var(--primary);
+  --color-on-primary: var(--on-primary);
+  --color-accent: var(--accent);
+  --color-accent-fill: var(--accent-fill);
+  --color-on-accent: var(--on-accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-selected: var(--selected);
+  --color-focus: var(--focus);
+  --color-highlight: var(--highlight);
+  --color-tile: var(--tile);
+  --color-tint-1: var(--tint-1);
+  --color-tint-2: var(--tint-2);
+  --color-hero-from: var(--hero-from);
+  --color-hero-to: var(--hero-to);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-link: var(--link);
+
+  --radius-control: var(--r-control);
+  --radius-card: var(--r-card);
+  --radius-sheet: var(--r-sheet);
+  --radius-tile: var(--r-tile);
+
+  --shadow-soft: var(--sh-soft);
+  --shadow-lift: var(--sh-lift);
+
+  --font-sans: var(--ff-sans);
+  --font-display: var(--ff-display);
+}
+
+/* Pesos e títulos que mudam com o tema */
+@utility font-strong {
+  font-weight: var(--fw-strong);
+}
+@utility font-meta {
+  font-weight: var(--fw-meta);
+}
+@utility heading {
+  font-family: var(--ff-display);
+  font-weight: var(--fw-heading);
+  letter-spacing: var(--ls-heading);
+}
+
+html {
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  background: var(--canvas);
+  color: var(--fg);
+  font-family: var(--ff-sans);
+  min-height: 100dvh;
+  font-feature-settings: "cv11", "ss01";
+}
+
+/* Cartoon: fundo com manchas pastel suaves */
+[data-theme="cartoon"] body {
+  background:
+    radial-gradient(40rem 26rem at 110% -10%, #fde4e0, transparent 60%),
+    radial-gradient(32rem 22rem at -20% 30%, #e5f5e8, transparent 60%),
+    radial-gradient(36rem 24rem at 120% 90%, #f0eafa, transparent 60%),
+    var(--canvas);
+  background-attachment: fixed;
+}
+
+/* Moderno: ícones com traço mais fino (o visto mantém-se forte para ler bem) */
+[data-theme^="moderno"] .lucide:not(.lucide-check) {
+  stroke-width: 1.75;
+}
+
+/* Espaço para a barra inferior em ecrãs com "notch" */
+.pb-safe {
+  padding-bottom: max(1rem, env(safe-area-inset-bottom));
+}
+
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+input[type="number"] {
+  -moz-appearance: textfield;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

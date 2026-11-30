@@ -1,0 +1,36 @@
+import { roundCents } from "./format";
+
+/**
+ * Cálculos da "calculadora" para um conjunto de itens.
+ *  - cart:      soma dos itens riscados com preço (o que já está no carrinho)
+ *  - estimate:  previsão total da lista (preço anotado, ou último preço conhecido)
+ *  - missing:   itens sem preço nem histórico (não entram na estimativa)
+ */
+export function computeTotals(items) {
+  let cart = 0;
+  let estimate = 0;
+  let missing = 0;
+  let checked = 0;
+
+  for (const item of items) {
+    const qty = Number(item.quantity) || 1;
+    const price = item.unitPrice ?? item.estimatedUnitPrice;
+    if (item.checked) checked++;
+    if (item.checked && item.unitPrice != null) cart += qty * Number(item.unitPrice);
+    if (price != null) estimate += qty * Number(price);
+    else missing++;
+  }
+
+  return {
+    cart: roundCents(cart),
+    estimate: roundCents(estimate),
+    missing,
+    checked,
+    count: items.length,
+  };
+}
+
+export function lineTotal(item) {
+  if (item.unitPrice == null) return null;
+  return roundCents((Number(item.quantity) || 1) * Number(item.unitPrice));
+}
