@@ -1,9 +1,17 @@
 "use client";
 
-import { forwardRef, useId } from "react";
+import { Eye, EyeOff } from "lucide-react";
+import { forwardRef, useId, useState } from "react";
 
+/**
+ * Campo de texto com rótulo, dica e erro.
+ * Com type="password" aparece um botão de olho para mostrar/esconder a senha.
+ */
 const Input = forwardRef(function Input({ label, hint, error, className = "", prefix, ...props }, ref) {
   const id = useId();
+  const isPassword = props.type === "password";
+  const [showPassword, setShowPassword] = useState(false);
+
   return (
     <div className={className}>
       {label && (
@@ -22,7 +30,20 @@ const Input = forwardRef(function Input({ label, hint, error, className = "", pr
           id={id}
           className="h-12 w-full min-w-0 bg-transparent px-4 text-base font-meta text-fg outline-none placeholder:font-normal placeholder:text-fg-3"
           {...props}
+          type={isPassword && showPassword ? "text" : props.type}
         />
+        {isPassword && (
+          <button
+            type="button"
+            onClick={() => setShowPassword((v) => !v)}
+            aria-label={showPassword ? "Esconder senha" : "Mostrar senha"}
+            aria-pressed={showPassword}
+            title={showPassword ? "Esconder senha" : "Mostrar senha"}
+            className="mr-1.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-control text-fg-3 transition-colors hover:bg-soft hover:text-fg"
+          >
+            {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+          </button>
+        )}
       </div>
       {(error || hint) && (
         <p className={`mt-1.5 text-sm ${error ? "font-meta text-danger" : "text-fg-3"}`}>{error || hint}</p>

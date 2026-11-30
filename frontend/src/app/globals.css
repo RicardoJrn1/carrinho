@@ -237,6 +237,12 @@ body {
   padding-bottom: max(1rem, env(safe-area-inset-bottom));
 }
 
+/* O Edge tem o seu próprio "olho" nas senhas; a app usa o dela (igual em todos os browsers). */
+input::-ms-reveal,
+input::-ms-clear {
+  display: none;
+}
+
 input[type="number"]::-webkit-inner-spin-button,
 input[type="number"]::-webkit-outer-spin-button {
   -webkit-appearance: none;
