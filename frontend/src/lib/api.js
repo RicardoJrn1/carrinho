@@ -63,6 +63,15 @@ export async function api(path, { method = "GET", body } = {}) {
   return data;
 }
 
+/**
+ * "Acorda" o servidor sem esperar pela resposta. No alojamento grátis o backend dorme
+ * quando ninguém o usa; assim começa a arrancar enquanto a pessoa ainda está a escrever.
+ * /api/health não toca na base de dados.
+ */
+export function wakeServer() {
+  fetch("/api/health", { cache: "no-store" }).catch(() => {});
+}
+
 /** Fetcher para o SWR: useSWR("/api/lists", fetcher) */
 export const fetcher = (path) => api(path);
 

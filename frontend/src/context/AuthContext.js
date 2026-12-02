@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
-import { api, getToken, LOGOUT_EVENT, setToken } from "@/lib/api";
+import { api, getToken, LOGOUT_EVENT, setToken, wakeServer } from "@/lib/api";
 import { useActivity } from "./ActivityContext";
 
 const AuthContext = createContext(null);
@@ -11,6 +11,8 @@ const RECHECK_MS = 15000;
 /** Servidor a acordar: tenta de 3 em 3 s durante ~1,5 minutos. */
 const WAKE_RETRY_MS = 3000;
 const WAKE_ATTEMPTS = 30;
+/** Se o servidor não responder neste tempo, mostra logo o aviso "A acordar o servidor…". */
+const SLOW_MS = 2500;
 
 /**
  * Guarda o utilizador autenticado.
@@ -37,24 +39,32 @@ export function AuthProvider({ children }) {
    */
   const refresh = useCallback(async () => {
     if (!getToken()) {
+      // Vai aparecer o login: acorda já o servidor, para estar pronto quando a pessoa carregar em "Entrar".
+      wakeServer();
       setUser(null);
       setStatus("anonymous");
       return;
     }
-    for (let attempt = 1; ; attempt++) {
-      try {
-        setUser(await api("/api/me"));
-        setStatus("authenticated");
-        return;
-      } catch (e) {
-        if (e.status === 401 || e.status === 403 || attempt >= WAKE_ATTEMPTS) {
-          setUser(null);
-          setStatus("anonymous");
+    // O servidor a dormir não falha logo — fica à espera. Passado um pouco, explica porquê.
+    const slow = setTimeout(() => setStatus((s) => (s === "loading" ? "waking" : s)), SLOW_MS);
+    try {
+      for (let attempt = 1; ; attempt++) {
+        try {
+          setUser(await api("/api/me"));
+          setStatus("authenticated");
           return;
+        } catch (e) {
+          if (e.status === 401 || e.status === 403 || attempt >= WAKE_ATTEMPTS) {
+            setUser(null);
+            setStatus("anonymous");
+            return;
+          }
+          setStatus("waking");
+          await new Promise((resolve) => setTimeout(resolve, WAKE_RETRY_MS));
         }
-        setStatus("waking");
-        await new Promise((resolve) => setTimeout(resolve, WAKE_RETRY_MS));
       }
+    } finally {
+      clearTimeout(slow);
     }
   }, [setUser]);
 

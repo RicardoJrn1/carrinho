@@ -5,6 +5,7 @@ import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
 import { useAuth } from "@/context/AuthContext";
 import FormError from "./FormError";
+import WakingHint from "./WakingHint";
 
 /**
  * Entrar só com o código da família + nome.
@@ -58,6 +59,7 @@ export default function FamilyCodeForm({ initialCode = "" }) {
       <Button type="submit" size="lg" className="w-full" loading={busy} disabled={!code.trim() || !name.trim()}>
         Entrar na família
       </Button>
+      <WakingHint active={busy} />
     </form>
   );
 }

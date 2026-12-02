@@ -5,6 +5,7 @@ import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
 import { useAuth } from "@/context/AuthContext";
 import FormError from "./FormError";
+import WakingHint from "./WakingHint";
 
 /** Utilizador + senha. isRegister = true para "Criar conta". */
 export default function PasswordForm({ isRegister }) {
@@ -58,6 +59,7 @@ export default function PasswordForm({ isRegister }) {
       <Button type="submit" size="lg" className="w-full" loading={busy}>
         {isRegister ? "Criar conta" : "Entrar"}
       </Button>
+      <WakingHint active={busy} />
     </form>
   );
 }

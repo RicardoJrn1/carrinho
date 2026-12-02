@@ -6,7 +6,7 @@
 | Backend (Java) | [Render](https://render.com) | Free (Docker) |
 | Frontend (Next.js) | [Vercel](https://vercel.com) | Hobby |
 
-> **Sobre o plano grátis do Render:** o backend "adormece" após ~15 minutos sem uso. No primeiro acesso a seguir, a app mostra **"A acordar o servidor…"** durante 30–60 s e depois entra sozinha. É normal.
+> **Sobre o plano grátis do Render:** o backend "adormece" após ~15 minutos sem uso. No primeiro acesso a seguir, a app mostra **"A acordar o servidor…"** durante 30–60 s e depois entra sozinha. Para evitar esta espera, veja o passo 5 (manter acordado).
 >
 > Os planos gratuitos mudam com o tempo — confirme os limites na página de preços de cada serviço.
 
@@ -88,6 +88,21 @@ Se o backend não arrancar, veja **Logs**: se faltar alguma variável aparece um
 
 > A base de dados online começa **vazia**: o que tem no PC (H2, pasta `backend/data`) não é copiado.
 
+## 5. Manter o servidor acordado (recomendado)
+
+O Render grátis desliga o backend após 15 minutos sem pedidos, e acordá-lo leva perto de um minuto.
+Um serviço grátis de "cron" pode chamar o backend a cada 10 minutos para ele nunca adormecer:
+
+1. Crie conta em [cron-job.org](https://cron-job.org) → **Create cronjob**.
+2. **URL:** `https://<o-seu-backend>.onrender.com/api/health`
+3. **Execution schedule:** a cada **10 minutos**.
+4. (Opcional, para poupar horas) em **Advanced**, limite às horas em que a família usa a app — ex.: das 7h às 23h, fuso **Europe/Lisbon**.
+5. **Create**.
+
+Notas:
+- `/api/health` **não toca na base de dados**, por isso o Neon continua a pausar sozinho quando ninguém usa a app.
+- O Render grátis dá **750 horas por mês por conta**, partilhadas por todos os serviços grátis dessa conta. Um serviço sempre acordado gasta ~744 h. Se tiver outro serviço grátis na mesma conta, use o horário limitado do ponto 4 (7h–23h ≈ 500 h/mês).
+
 ---
 
 ## Atualizar a app
@@ -98,7 +113,7 @@ Faça as alterações, `git commit` e `git push`. O Render e a Vercel voltam a p
 
 | Sintoma | Causa provável | O que fazer |
 | --- | --- | --- |
-| "A acordar o servidor…" no primeiro acesso | Plano grátis do Render adormece | Normal — espere 30–60 s |
+| "A acordar o servidor…" no primeiro acesso | Plano grátis do Render adormece | Espere 30–60 s, ou configure o passo 5 |
 | O login dá erro ou "Sem permissão" | `CORS_ORIGINS` diferente do endereço do site | Ponha exatamente `https://…vercel.app`, sem `/` no fim |
 | "O servidor está com problemas" sempre | Backend parado ou base de dados inacessível | Render → Logs; confirme as variáveis do Neon |
 | Backend não arranca | Variável em falta | Os logs dizem qual |
