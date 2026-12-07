@@ -33,7 +33,9 @@ export default function CartBar({ totals, usualSpend, onCheckout }) {
               <p className="text-xs font-strong text-fg-3 uppercase tracking-wide">No carrinho</p>
               <AnimatedEuro value={totals.cart} className="heading text-2xl" />
               <p className="truncate text-xs font-meta text-fg-2">
-                Previsto ~{formatEuro(totals.estimate)}
+                {/* "~" só quando há preços estimados (último preço conhecido, ainda não confirmado) */}
+                Previsto {totals.estimated > 0 && "~"}
+                {formatEuro(totals.estimate)}
                 {totals.missing > 0 && ` · ${totals.missing} sem preço`}
                 {usualSpend != null && ` · costuma gastar ${formatEuro(usualSpend)}`}
               </p>

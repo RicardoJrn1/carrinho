@@ -25,9 +25,11 @@ import { PageLoader } from "@/components/ui/Spinner";
 import { useToast } from "@/components/ui/Toast";
 import { SAVED_LISTS_KEY, useList, useOpenItems, useSavedLists, useStats, useStores } from "@/hooks/useApi";
 import { useListActions } from "@/hooks/useListActions";
+import { usePreference } from "@/hooks/usePreference";
 import { api } from "@/lib/api";
-import { formatEuro, formatShortDate } from "@/lib/format";
+import { formatEuro, formatShortDate, plural } from "@/lib/format";
 import { findStore, storeKey } from "@/lib/stores";
+import { listToText, shareText } from "@/lib/shareList";
 import { normalizeName } from "@/lib/text";
 import { computeTotals } from "@/lib/totals";
 
@@ -55,6 +57,8 @@ export default function ListPage() {
   const [renaming, setRenaming] = useState(false);
   const [duplicate, setDuplicate] = useState(null); // aviso de item repetido: { ..., resolve }
   const [catalogOpen, setCatalogOpen] = useState(false);
+  // Arrumar os itens por secção da loja (frutas, padaria, talho…) — preferência deste dispositivo.
+  const [bySection, setBySection] = usePreference("carrinho.porSeccao", true);
   const itemNames = useMemo(() => namesInList(list?.items), [list?.items]);
 
   // Objeto estável para o formulário de renomear não ser reposto a cada atualização automática.
@@ -175,7 +179,7 @@ export default function ListPage() {
       const saved = await api(`/api/lists/${id}/save`, { method: "POST" });
       globalMutate(SAVED_LISTS_KEY);
       const where = list.storeId != null ? `do ${storeOf(list.storeId).name}` : "sem preferência";
-      toast(`Lista base ${where} ${savedForList ? "atualizada" : "guardada"} · ${saved.itemCount} itens`);
+      toast(`Lista base ${where} ${savedForList ? "atualizada" : "guardada"} · ${plural(saved.itemCount, "item", "itens")}`);
     } catch (e) {
       toast(e.message, "error");
     }
@@ -184,9 +188,10 @@ export default function ListPage() {
   // Mercado onde os novos itens entram (o da lista, ou o escolhido no logótipo da barra).
   const targetStoreId = isStoreList ? list.storeId : addStoreId;
 
-  /** Apagar ao segurar o item (a lixeira aparece na própria linha). */
-  const deleteItem = async (item) => {
-    if (await actions.remove(item)) toast(`«${item.name}» apagado`);
+  /** Apagar (a segurar o item, ou nos detalhes), com "Desfazer" no aviso. */
+  const deleteItem = (item) => {
+    actions.remove(item);
+    toast(`«${item.name}» apagado`, "success", { action: { label: "Desfazer", onClick: () => actions.restore(item) } });
   };
 
   const checkoutGroup = groups.find((g) => g.key === checkoutKey);
@@ -196,8 +201,31 @@ export default function ListPage() {
     const trip = await actions.checkout(storeId);
     if (trip) {
       setCheckoutKey(null);
-      toast(`Compra guardada · ${storeOf(storeId).name} · ${formatEuro(trip.total)}`);
+      toast(`Compra guardada · ${storeOf(storeId).name} · ${formatEuro(trip.total)}`, "success", {
+        action: {
+          label: "Desfazer",
+          onClick: async () => {
+            if (await actions.undoCheckout(trip.id)) toast("Compra desfeita: os itens voltaram à lista");
+          },
+        },
+      });
     }
+  };
+
+  /** Partilhar a lista como texto (menu de partilha do telemóvel, ou WhatsApp). */
+  const shareList = async () => {
+    setMenuOpen(false);
+    await shareText(list.name, listToText(list, stores, { bySection }));
+  };
+
+  const copyList = async () => {
+    try {
+      await navigator.clipboard.writeText(listToText(list, stores, { bySection }));
+      toast("Lista copiada — cole onde quiser");
+    } catch {
+      toast("Não foi possível copiar", "error");
+    }
+    setMenuOpen(false);
   };
 
   const renameList = async ({ name, storeId }) => {
@@ -221,7 +249,8 @@ export default function ListPage() {
     }
   };
 
-  if (error) {
+  // Sem rede mas com a lista guardada no dispositivo: mostra-a na mesma.
+  if (error && !list) {
     return (
       <EmptyState emoji="🙈" icon={CircleAlert} title="Não foi possível abrir a lista" text={error.message}>
         <button onClick={() => router.push("/app")} className="font-strong text-link underline">
@@ -240,12 +269,12 @@ export default function ListPage() {
           list.storeId != null ? (
             <span className="inline-flex items-center gap-1.5">
               <StoreBadge store={storeOf(list.storeId)} size={18} />
-              {storeOf(list.storeId).name} · {list.items.length} itens
+              {storeOf(list.storeId).name} · {plural(list.items.length, "item", "itens")}
             </span>
           ) : (
             <span className="inline-flex items-center gap-1.5">
               <ThemedIcon emoji="🛒" icon={ShoppingCart} iconClassName="h-4 w-4" />
-              {list.items.length} itens
+              {plural(list.items.length, "item", "itens")}
             </span>
           )
         }
@@ -303,6 +332,7 @@ export default function ListPage() {
                 store={g.store}
                 items={g.items}
                 showHeader={!activeGroup}
+                bySection={bySection}
                 onToggle={actions.toggle}
                 onOpen={setEditing}
                 onDelete={deleteItem}
@@ -328,7 +358,7 @@ export default function ListPage() {
         lockedStore={isStoreList ? storeOf(list.storeId) : null}
         onClose={() => setEditing(null)}
         onSave={actions.update}
-        onDelete={actions.remove}
+        onDelete={deleteItem}
       />
 
       {/* Antes do aviso de repetido, para esse aviso aparecer por cima do catálogo. */}
@@ -353,6 +383,8 @@ export default function ListPage() {
         items={checkoutItems}
         onClose={() => setCheckoutKey(null)}
         onConfirm={confirmCheckout}
+        monthlyBudget={stats?.monthlyBudget}
+        spentThisMonth={stats?.spentThisMonth}
       />
 
       <BottomSheet open={pickingStore} onClose={() => setPickingStore(false)} title="Adicionar itens em…">
@@ -369,6 +401,10 @@ export default function ListPage() {
       <ListMenuSheet
         open={menuOpen}
         onClose={() => setMenuOpen(false)}
+        onShare={shareList}
+        onCopy={copyList}
+        bySection={bySection}
+        onToggleSection={() => setBySection(!bySection)}
         onRename={() => {
           setMenuOpen(false);
           setRenaming(true);
@@ -377,7 +413,7 @@ export default function ListPage() {
         hasSaved={Boolean(savedForList)}
         saveHint={
           savedForList
-            ? `Substitui a lista guardada a ${formatShortDate(savedForList.savedAt)} (${savedForList.itemCount} itens) pelos itens atuais.`
+            ? `Substitui a lista guardada a ${formatShortDate(savedForList.savedAt)} (${plural(savedForList.itemCount, "item", "itens")}) pelos itens atuais.`
             : `Ao criar uma lista ${
                 list.storeId != null ? `do ${storeOf(list.storeId).name}` : "sem preferência"
               }, pode começar com estes itens.`

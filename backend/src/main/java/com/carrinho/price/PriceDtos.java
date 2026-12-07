@@ -9,8 +9,12 @@ public final class PriceDtos {
     private PriceDtos() {
     }
 
-    /** Último preço conhecido de um produto num mercado. */
-    public record StorePriceDto(Long storeId, BigDecimal unitPrice, String unit, Instant recordedAt) {
+    /**
+     * Último preço conhecido de um produto num mercado.
+     * pricePerBase / baseUnit: preço por kg ou L, quando se sabe (vendido a peso ou com tamanho da embalagem).
+     */
+    public record StorePriceDto(Long storeId, BigDecimal unitPrice, String unit, BigDecimal packSize, String packUnit,
+                                BigDecimal pricePerBase, String baseUnit, Instant recordedAt) {
     }
 
     /** Comparação de preços de um produto entre mercados. */

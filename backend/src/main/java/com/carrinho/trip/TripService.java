@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -21,6 +22,7 @@ import com.carrinho.list.ListService;
 import com.carrinho.list.ShoppingList;
 import com.carrinho.price.PriceService;
 import com.carrinho.store.Store;
+import com.carrinho.trip.TripDtos.MonthDto;
 import com.carrinho.trip.TripDtos.StatsDto;
 import com.carrinho.trip.TripDtos.StoreStatsDto;
 import com.carrinho.trip.TripDtos.TripDetailDto;
@@ -32,6 +34,8 @@ public class TripService {
 
     private static final ZoneId ZONE = ZoneId.of("Europe/Lisbon");
     private static final int ESTIMATE_WINDOW = 3;
+    /** Meses no gráfico de gastos. */
+    private static final int CHART_MONTHS = 6;
 
     private final TripRepository trips;
     private final PriceService priceService;
@@ -70,16 +74,36 @@ public class TripService {
         BigDecimal total = BigDecimal.ZERO;
         for (ListItem item : bought) {
             BigDecimal line = item.lineTotal();
-            trip.addItem(new TripItem(item.getName(), item.getQuantity(), item.getUnit(), item.getUnitPrice(), line));
+            trip.addItem(new TripItem(item.getName(), item.getQuantity(), item.getUnit(), item.getUnitPrice(), line,
+                    item.getPackSize(), item.getPackUnit()));
             if (line != null) {
                 total = total.add(line);
-                priceService.remember(list.getFamily(), item.getName(), store, item.getUnitPrice(), item.getUnit());
+                priceService.remember(list.getFamily(), item.getName(), store, item.getUnitPrice(), item.getUnit(),
+                        item.getPackSize(), item.getPackUnit());
             }
         }
         trip.setTotal(total);
         trips.save(trip);
         listService.deleteItems(bought);
         return toDetail(trip);
+    }
+
+    /**
+     * Desfaz uma compra finalizada (ex.: carregou em "Finalizar" por engano): os itens voltam
+     * riscados para a lista e a compra sai do histórico. Os preços guardados mantêm-se.
+     */
+    @Transactional
+    public void undo(Long tripId, Long listId) {
+        Trip trip = trips.findWithItems(tripId).orElseThrow(() -> ApiException.notFound("Compra"));
+        if (!trip.getFamily().getId().equals(currentUser.familyId())) {
+            throw ApiException.forbidden();
+        }
+        ShoppingList list = listService.requireList(listId);
+        for (TripItem i : trip.getItems()) {
+            listService.restoreItem(list, trip.getStore(), i.getName(), i.getQuantity(), i.getUnit(), i.getUnitPrice(),
+                    i.getPackSize(), i.getPackUnit());
+        }
+        trips.delete(trip);
     }
 
     @Transactional(readOnly = true)
@@ -112,6 +136,15 @@ public class TripService {
         int tripsThisMonth = 0;
         Map<Long, List<Trip>> byStore = new LinkedHashMap<>();
 
+        // Últimos meses (do mais antigo para o atual), todos presentes mesmo sem compras.
+        YearMonth current = YearMonth.from(today);
+        Map<YearMonth, BigDecimal> monthTotals = new LinkedHashMap<>();
+        Map<YearMonth, Integer> monthTrips = new LinkedHashMap<>();
+        for (int i = CHART_MONTHS - 1; i >= 0; i--) {
+            monthTotals.put(current.minusMonths(i), BigDecimal.ZERO);
+            monthTrips.put(current.minusMonths(i), 0);
+        }
+
         for (Trip t : all) {
             if (!t.getPurchasedAt().isBefore(monthStart)) {
                 thisMonth = thisMonth.add(t.getTotal());
@@ -119,13 +152,22 @@ public class TripService {
             } else if (!t.getPurchasedAt().isBefore(lastMonthStart)) {
                 lastMonth = lastMonth.add(t.getTotal());
             }
+            YearMonth month = YearMonth.from(t.getPurchasedAt().atZone(ZONE));
+            if (monthTotals.containsKey(month)) {
+                monthTotals.merge(month, t.getTotal(), BigDecimal::add);
+                monthTrips.merge(month, 1, Integer::sum);
+            }
             byStore.computeIfAbsent(storeIdOf(t), k -> new ArrayList<>()).add(t);
         }
 
         List<StoreStatsDto> stores = byStore.entrySet().stream()
                 .map(e -> storeStats(e.getKey(), e.getValue()))
                 .toList();
-        return new StatsDto(thisMonth, lastMonth, tripsThisMonth, stores);
+        List<MonthDto> months = monthTotals.entrySet().stream()
+                .map(e -> new MonthDto(e.getKey().toString(), e.getValue(), monthTrips.get(e.getKey())))
+                .toList();
+        return new StatsDto(thisMonth, lastMonth, tripsThisMonth, currentUser.family().getMonthlyBudget(), months,
+                stores);
     }
 
     private static StoreStatsDto storeStats(Long storeId, List<Trip> latestFirst) {

@@ -7,6 +7,7 @@ import {
   Croissant,
   CupSoda,
   Milk,
+  ShoppingBasket,
   Snowflake,
   SprayCan,
   Wheat,
@@ -129,7 +130,7 @@ export const CATALOG = [
       "Leite sem lactose",
       ["Bebida de aveia", "leite vegetal"],
       ["Bebida de soja", "leite vegetal"],
-      "Iogurtes naturais",
+      ["Iogurtes naturais", "danone"],
       "Iogurtes de aromas",
       "Iogurtes gregos",
       "Iogurtes líquidos",
@@ -220,11 +221,11 @@ export const CATALOG = [
       ["Fiambre", "presunto"],
       ["Presunto", "presunto cru parma"],
       "Bacon",
-      "Salmão",
-      "Bacalhau",
-      "Pescada",
-      "Dourada",
-      "Camarão",
+      ["Salmão", "peixe"],
+      ["Bacalhau", "peixe"],
+      ["Pescada", "peixe"],
+      ["Dourada", "peixe"],
+      ["Camarão", "marisco"],
     ],
   },
   {
@@ -252,8 +253,8 @@ export const CATALOG = [
       "Água com gás",
       ["Sumo de laranja", "suco"],
       ["Sumos", "suco"],
-      "Refrigerantes",
-      "Cerveja",
+      ["Refrigerantes", "coca cola pepsi sumol fanta guarana"],
+      ["Cerveja", "sagres super bock"],
       "Vinho tinto",
       "Vinho branco",
     ],
@@ -327,4 +328,78 @@ export function searchCatalog(query, limit = Infinity) {
   const first = found.filter((e) => e.key.startsWith(q));
   const rest = found.filter((e) => !e.key.startsWith(q));
   return [...first, ...rest].slice(0, limit);
+}
+
+// ---------- Secções da loja ----------
+
+/** Itens que não se consegue arrumar numa secção. */
+export const OTHER_SECTION = { id: "outros", name: "Outros", emoji: "🧺", icon: ShoppingBasket };
+
+/**
+ * Ordem das secções ao percorrer um supermercado típico: frescos primeiro,
+ * congelados no fim (para não aquecerem no carrinho).
+ */
+const WALK_ORDER = [
+  "frutas-legumes",
+  "padaria",
+  "talho-peixe",
+  "lacticinios",
+  "arroz-massa",
+  "leguminosas",
+  "mercearia",
+  "bebidas",
+  "limpeza",
+  "higiene",
+  "congelados",
+];
+export const SECTIONS = [...WALK_ORDER.map((id) => CATALOG.find((c) => c.id === id)), OTHER_SECTION];
+
+/** Palavras que não dizem nada sobre a secção (ex.: "lata" aparece em várias). */
+const GENERIC_WORDS = new Set(["de", "do", "da", "dos", "das", "com", "sem", "para", "em", "lata", "massa", "tempero", "conserva", "doce", "fresco", "fresca", "molho", "file", "pao"]);
+
+/** "bananas" → "banana", "iogurtes" → "iogurte" (para "banana" e "bananas" darem o mesmo). */
+const singular = (word) => (word.length > 3 && word.endsWith("s") ? word.slice(0, -1) : word);
+const singularKey = (key) => key.split(" ").map(singular).join(" ");
+
+/** Para cada palavra, a secção onde aparece mais vezes (empate: a primeira no catálogo). */
+function majorityMap(pairs) {
+  const counts = new Map();
+  for (const [word, category] of pairs) {
+    if (!counts.has(word)) counts.set(word, new Map());
+    const perCategory = counts.get(word);
+    perCategory.set(category, (perCategory.get(category) || 0) + 1);
+  }
+  const result = new Map();
+  for (const [word, perCategory] of counts) {
+    result.set(word, [...perCategory.entries()].sort((a, b) => b[1] - a[1])[0][0]);
+  }
+  return result;
+}
+
+const BY_KEY = new Map(ENTRIES.map((e) => [singularKey(e.key), e.category]));
+const BY_FIRST_WORD = majorityMap(ENTRIES.map((e) => [singular(e.key.split(" ")[0]), e.category]));
+const BY_ANY_WORD = majorityMap(
+  ENTRIES.flatMap((e) =>
+    e.words.filter((w) => w.length >= 3 && !GENERIC_WORDS.has(w)).map((w) => [singular(w), e.category]),
+  ),
+);
+const SECTION_BY_ID = new Map(SECTIONS.map((s) => [s.id, s]));
+
+/**
+ * Secção da loja de um item, pelo nome:
+ *  1. nome igual a um item do catálogo ("Arroz agulha", "bananas");
+ *  2. primeira palavra ("Iogurte de morango" → lacticínios, "Bife do lombo" → talho);
+ *  3. qualquer palavra ou sinónimo ("Esparguete integral", "macarrão");
+ *  4. senão, "Outros".
+ */
+export function sectionOf(name) {
+  const key = singularKey(normalizeName(name));
+  if (!key) return OTHER_SECTION;
+  const words = key.split(" ");
+  const id =
+    BY_KEY.get(key) ??
+    BY_FIRST_WORD.get(words[0]) ??
+    words.map((w) => BY_ANY_WORD.get(w)).find(Boolean) ??
+    OTHER_SECTION.id;
+  return SECTION_BY_ID.get(id) ?? OTHER_SECTION;
 }

@@ -11,6 +11,7 @@ import { PageLoader } from "@/components/ui/Spinner";
 import { usePrices, useStores } from "@/hooks/useApi";
 import { formatEuro, formatShortDate } from "@/lib/format";
 import { findStore } from "@/lib/stores";
+import { comparableByBase, formatPack } from "@/lib/unitPrice";
 
 /** Comparação de preços: o último preço pago de cada produto em cada mercado. */
 export default function PricesPage() {
@@ -67,9 +68,7 @@ export default function PricesPage() {
                 <p className="shrink-0 text-xs font-meta text-fg-3">{formatShortDate(p.lastBoughtAt)}</p>
               </div>
               <ul className="flex flex-wrap gap-2">
-                {[...p.prices]
-                  .sort((a, b) => a.unitPrice - b.unitPrice)
-                  .map((price) => {
+                {sortPrices(p.prices).map((price) => {
                     const store = findStore(stores, price.storeId);
                     const cheapest = p.cheapestStoreId != null && price.storeId === p.cheapestStoreId;
                     return (
@@ -83,6 +82,13 @@ export default function PricesPage() {
                         <span className="tabular-nums">
                           {formatEuro(price.unitPrice)}
                           {price.unit && price.unit !== "un" && <span className="text-fg-3">/{price.unit}</span>}
+                          {price.packSize != null && (
+                            <span className="font-meta text-fg-3">
+                              {" "}
+                              · {formatPack(price.packSize, price.packUnit)} · {formatEuro(price.pricePerBase)}/
+                              {price.baseUnit}
+                            </span>
+                          )}
                         </span>
                         {cheapest && (
                           <span aria-label="Mais barato" className="inline-flex">
@@ -99,4 +105,10 @@ export default function PricesPage() {
       )}
     </>
   );
+}
+
+/** Do mais barato para o mais caro: por kg/L se todos o tiverem (embalagens diferentes), senão pelo preço. */
+function sortPrices(prices) {
+  const key = comparableByBase(prices) ? "pricePerBase" : "unitPrice";
+  return [...prices].sort((a, b) => Number(a[key]) - Number(b[key]));
 }

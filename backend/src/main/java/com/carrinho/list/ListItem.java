@@ -52,6 +52,14 @@ public class ListItem {
     @Column(precision = 10, scale = 2)
     private BigDecimal unitPrice;
 
+    /** Tamanho da embalagem (ex.: 500 g, 1,5 L) para calcular o preço por kg/L. Opcional. */
+    @Column(precision = 10, scale = 3)
+    private BigDecimal packSize;
+
+    /** g, kg, ml ou L (ver PackSize). */
+    @Column(length = 4)
+    private String packUnit;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "added_by_id")
     private User addedBy;
@@ -82,6 +90,13 @@ public class ListItem {
     public void setChecked(boolean checked) { this.checked = checked; }
     public BigDecimal getUnitPrice() { return unitPrice; }
     public void setUnitPrice(BigDecimal unitPrice) { this.unitPrice = unitPrice; }
+    public BigDecimal getPackSize() { return packSize; }
+    public String getPackUnit() { return packUnit; }
+    /** Embalagem (ex.: 500 g) — os dois valores andam sempre juntos. */
+    public void setPack(BigDecimal packSize, String packUnit) {
+        this.packSize = packSize;
+        this.packUnit = packSize != null ? packUnit : null;
+    }
     public User getAddedBy() { return addedBy; }
     public void setAddedBy(User addedBy) { this.addedBy = addedBy; }
     public Instant getCreatedAt() { return createdAt; }

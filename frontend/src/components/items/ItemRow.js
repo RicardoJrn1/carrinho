@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { Check, Plus, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { formatEuro, formatQuantity } from "@/lib/format";
+import { formatPack, formatPerBase, pricePerBase } from "@/lib/unitPrice";
 import StoreBadge from "@/components/stores/StoreBadge";
 
 /** Tempo a segurar o dedo num item para aparecer a lixeira. */
@@ -19,7 +20,8 @@ const MOVE_TOLERANCE_PX = 10;
  */
 export default function ItemRow({ item, store, showStore, onToggle, onOpen, onDelete }) {
   const qty = Number(item.quantity) || 1;
-  const showQty = qty !== 1 || item.unit;
+  const pack = formatPack(item.packSize, item.packUnit);
+  const showQty = qty !== 1 || item.unit || pack;
 
   const [deleting, setDeleting] = useState(false);
   const rowRef = useRef(null);
@@ -32,7 +34,7 @@ export default function ItemRow({ item, store, showStore, onToggle, onOpen, onDe
     startPoint.current = null;
   };
   const pressStart = (e) => {
-    if (item.pending || !onDelete || (e.pointerType === "mouse" && e.button !== 0)) return;
+    if (!onDelete || (e.pointerType === "mouse" && e.button !== 0)) return;
     longPressed.current = false;
     startPoint.current = { x: e.clientX, y: e.clientY };
     clearTimeout(timer.current);
@@ -67,6 +69,7 @@ export default function ItemRow({ item, store, showStore, onToggle, onOpen, onDe
       ref={rowRef}
       layout
       initial={{ opacity: 0, y: 10, scale: 0.98 }}
+      // Esbatido enquanto não chega ao servidor (ex.: adicionado sem rede); pode-se usar na mesma.
       animate={{ opacity: item.pending ? 0.6 : 1, y: 0, scale: deleting ? 0.985 : 1 }}
       exit={{ opacity: 0, x: -40, transition: { duration: 0.2 } }}
       transition={{ type: "spring", stiffness: 420, damping: 34 }}
@@ -91,7 +94,6 @@ export default function ItemRow({ item, store, showStore, onToggle, onOpen, onDe
         type="button"
         whileTap={{ scale: 0.8 }}
         onClick={() => onToggle(item)}
-        disabled={item.pending}
         className={`flex h-7 w-7 cartoon:h-8 cartoon:w-8 shrink-0 items-center justify-center rounded-full border-2 cartoon:border-[2.5px] transition-colors
           ${item.checked ? "border-accent bg-accent-fill" : "border-line bg-surface hover:border-accent"}`}
         aria-label={item.checked ? `Desmarcar ${item.name}` : `Marcar ${item.name} como comprado`}
@@ -107,7 +109,6 @@ export default function ItemRow({ item, store, showStore, onToggle, onOpen, onDe
       <button
         type="button"
         onClick={() => (deleting ? setDeleting(false) : onOpen(item))}
-        disabled={item.pending}
         className="flex min-w-0 flex-1 items-center gap-3 text-left"
       >
         <span className="min-w-0 flex-1">
@@ -133,6 +134,7 @@ export default function ItemRow({ item, store, showStore, onToggle, onOpen, onDe
             {showQty && (
               <span>
                 {formatQuantity(qty)} {item.unit || "un"}
+                {pack && ` · ${pack}`}
               </span>
             )}
             {item.addedByName && !showStore && !showQty && <span>por {item.addedByName}</span>}
@@ -168,12 +170,22 @@ export default function ItemRow({ item, store, showStore, onToggle, onOpen, onDe
 
 function PriceTag({ item, qty }) {
   if (item.unitPrice != null) {
+    // Preço por kg/L quando se vende à unidade com embalagem conhecida (ex.: 500 g → 1,58 €/kg).
+    const perBase = item.packSize != null ? pricePerBase(item) : null;
     return (
       <span className="shrink-0 text-right">
         <span className={`block heading tabular-nums ${item.checked ? "text-fg-2" : ""}`}>
           {formatEuro(item.lineTotal ?? qty * item.unitPrice)}
         </span>
-        {qty !== 1 && <span className="block text-[11px] text-fg-3 tabular-nums">{formatEuro(item.unitPrice)}/{item.unit || "un"}</span>}
+        {perBase ? (
+          <span className="block text-[11px] text-fg-3 tabular-nums">{formatPerBase(perBase)}</span>
+        ) : (
+          qty !== 1 && (
+            <span className="block text-[11px] text-fg-3 tabular-nums">
+              {formatEuro(item.unitPrice)}/{item.unit || "un"}
+            </span>
+          )
+        )}
       </span>
     );
   }

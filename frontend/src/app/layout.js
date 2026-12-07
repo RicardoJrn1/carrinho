@@ -1,4 +1,5 @@
 import localFont from "next/font/local";
+import ServiceWorker from "@/components/layout/ServiceWorker";
 import { ActivityProvider } from "@/context/ActivityContext";
 import { AuthProvider } from "@/context/AuthContext";
 import { ThemeProvider } from "@/context/ThemeContext";
@@ -65,6 +66,7 @@ export default function RootLayout({ children }) {
             <AuthProvider>{children}</AuthProvider>
           </ActivityProvider>
         </ThemeProvider>
+        <ServiceWorker />
       </body>
     </html>
   );

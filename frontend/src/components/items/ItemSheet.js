@@ -14,6 +14,7 @@ import { usePrices } from "@/hooks/useApi";
 import { formatEuro, formatQuantity, formatShortDate, roundCents } from "@/lib/format";
 import { findStore } from "@/lib/stores";
 import { normalizeName } from "@/lib/text";
+import { formatPack, formatPerBase, PACK_UNITS, pricePerBase } from "@/lib/unitPrice";
 
 const UNITS = ["un", "kg", "g", "L", "emb"];
 
@@ -25,7 +26,7 @@ export default function ItemSheet({ item: openItem, stores, lockedStore, onClose
   // Mantém o último item aberto para o conteúdo não desaparecer durante a animação de fecho.
   const [item, setItem] = useState(null);
   const [form, setForm] = useState(null);
-  // Aviso "noutro mercado foi mais barato": { changes, cheaper: [{ store, price }] }
+  // Aviso "noutro mercado foi mais barato": { changes, mode, current, cheaper: [{ store, price, ref }] }
   const [priceWarning, setPriceWarning] = useState(null);
   // Últimos preços deste produto em cada mercado (para comparar ao guardar).
   const { data: products } = usePrices(openItem ? openItem.name : null);
@@ -41,6 +42,9 @@ export default function ItemSheet({ item: openItem, stores, lockedStore, onClose
         unit: item.unit || "un",
         priceCents: toCents(item.unitPrice), // preço em cêntimos (inteiro) ou null
         storeId: item.storeId ?? null,
+        // Tamanho da embalagem (texto, para aceitar "1,5") e a sua unidade
+        packSize: item.packSize != null ? String(Number(item.packSize)).replace(".", ",") : "",
+        packUnit: item.packUnit || "g",
       });
     }
   }, [openItem]);
@@ -49,6 +53,10 @@ export default function ItemSheet({ item: openItem, stores, lockedStore, onClose
   const price = form?.priceCents != null ? form.priceCents / 100 : null;
   const total = price != null ? roundCents(price * form.quantity) : null;
   const step = form && (form.unit === "kg" || form.unit === "L") ? 0.5 : form?.unit === "g" ? 100 : 1;
+  // A embalagem só faz sentido para o que se vende à unidade / embalagem (não ao kg).
+  const usesPack = form && (form.unit === "un" || form.unit === "emb");
+  const pack = usesPack ? parsePack(form.packSize, form.packUnit) : null;
+  const perBase = form ? pricePerBase({ unitPrice: price, unit: form.unit, ...pack }) : null;
 
   const set = (changes) => setForm((f) => ({ ...f, ...changes }));
 
@@ -60,12 +68,17 @@ export default function ItemSheet({ item: openItem, stores, lockedStore, onClose
     if (form.unit !== (item.unit || "un")) changes.unit = form.unit;
     if (price !== (item.unitPrice != null ? Number(item.unitPrice) : null)) changes.unitPrice = price;
     if (form.storeId !== (item.storeId ?? null)) changes.storeId = form.storeId;
+    const oldPack = item.packSize != null ? { packSize: Number(item.packSize), packUnit: item.packUnit } : null;
+    if (!samePack(pack, oldPack)) {
+      Object.assign(changes, pack ?? { packSize: null, packUnit: null });
+    }
 
-    // Preço novo mais caro do que da última vez noutro mercado → avisa antes de guardar.
-    if (changes.unitPrice != null && form.storeId != null) {
-      const cheaper = cheaperElsewhere(products, item.name, form.storeId, price, form.unit, stores);
-      if (cheaper.length) {
-        setPriceWarning({ changes, cheaper });
+    // Preço novo (ou embalagem nova) mais caro do que da última vez noutro mercado → avisa antes de guardar.
+    if (price != null && form.storeId != null && ("unitPrice" in changes || "packSize" in changes)) {
+      const current = { price, unit: form.unit, pack, perBase };
+      const warning = cheaperElsewhere(products, item.name, form.storeId, current, stores);
+      if (warning) {
+        setPriceWarning({ changes, current, ...warning });
         return;
       }
     }
@@ -78,11 +91,15 @@ export default function ItemSheet({ item: openItem, stores, lockedStore, onClose
   };
 
   if (priceWarning) {
-    const best = priceWarning.cheaper[0];
+    const { mode, current, cheaper } = priceWarning;
+    const best = cheaper[0];
     const here = findStore(stores, form.storeId);
-    const diff = roundCents(price - Number(best.price.unitPrice));
-    const pct = Math.round((diff / price) * 100);
-    const unit = form.unit !== "un" ? `/${form.unit}` : "";
+    const byBase = mode === "base";
+    const now = byBase ? current.perBase.value : current.price;
+    const diff = now - best.ref;
+    const pct = Math.round((diff / now) * 100);
+    const per = byBase ? `/${current.perBase.unit}` : form.unit !== "un" ? `/${form.unit}` : "";
+    const bestPack = formatPack(best.price.packSize, best.price.packUnit);
     return (
       <BottomSheet open={open} onClose={onClose} title="Há mais barato">
         <div className="space-y-4">
@@ -93,20 +110,46 @@ export default function ItemSheet({ item: openItem, stores, lockedStore, onClose
               <strong className="font-strong text-fg">{item.name}</strong> a{" "}
               <strong className="font-strong text-accent">
                 {formatEuro(best.price.unitPrice)}
-                {unit}
+                {!byBase && per}
               </strong>
-              {best.price.recordedAt && <> ({formatShortDate(best.price.recordedAt)})</>}. No {here.name} fica{" "}
-              <strong className="font-strong text-fg">
-                {formatEuro(diff)} mais caro
-              </strong>{" "}
-              ({pct}%).
+              {byBase && bestPack && <> ({bestPack})</>}
+              {best.price.recordedAt && <>, a {formatShortDate(best.price.recordedAt)}</>}.{" "}
+              {byBase ? (
+                <>
+                  Por {current.perBase.unit}: {formatEuro(best.ref)} lá, {formatEuro(now)} no {here.name} —{" "}
+                  <strong className="font-strong text-fg">
+                    {formatEuro(diff)}/{current.perBase.unit} mais caro
+                  </strong>{" "}
+                  ({pct}%).
+                </>
+              ) : (
+                <>
+                  No {here.name} fica <strong className="font-strong text-fg">{formatEuro(diff)} mais caro</strong> ({pct}%).
+                </>
+              )}
             </p>
           </div>
 
           <ul className="divide-y divide-line overflow-hidden rounded-control border border-line">
-            <PriceRow store={here} price={price} unit={unit} note="agora" />
-            {priceWarning.cheaper.map((c) => (
-              <PriceRow key={c.store.id} store={c.store} price={c.price.unitPrice} unit={unit} note="última vez" best={c === best} />
+            <PriceRow
+              store={here}
+              price={current.price}
+              per={byBase ? "" : per}
+              pack={formatPack(current.pack?.packSize, current.pack?.packUnit)}
+              base={byBase ? current.perBase : null}
+              note="agora"
+            />
+            {cheaper.map((c) => (
+              <PriceRow
+                key={c.store.id}
+                store={c.store}
+                price={c.price.unitPrice}
+                per={byBase ? "" : per}
+                pack={formatPack(c.price.packSize, c.price.packUnit)}
+                base={byBase ? { value: c.ref, unit: current.perBase.unit } : null}
+                note={`última vez${c.price.recordedAt ? ` · ${formatShortDate(c.price.recordedAt)}` : ""}`}
+                best={c === best}
+              />
             ))}
           </ul>
 
@@ -217,6 +260,45 @@ export default function ItemSheet({ item: openItem, stores, lockedStore, onClose
                 </motion.p>
               )}
             </AnimatePresence>
+
+            {usesPack && (
+              <div className="mt-4 border-t border-line pt-3">
+                <p className="mb-1.5 text-sm font-strong text-fg-2">
+                  Tamanho da embalagem <span className="font-normal text-fg-3">(opcional)</span>
+                </p>
+                <div className="flex items-center gap-2">
+                  <input
+                    value={form.packSize}
+                    onChange={(e) => set({ packSize: e.target.value.replace(/[^\d.,]/g, "") })}
+                    inputMode="decimal"
+                    placeholder="ex.: 500"
+                    aria-label="Tamanho da embalagem"
+                    className="h-10 w-24 rounded-control border border-line bg-surface px-3 text-base font-meta tabular-nums outline-none focus:border-focus"
+                  />
+                  <div className="flex gap-1" role="radiogroup" aria-label="Unidade da embalagem">
+                    {PACK_UNITS.map((u) => (
+                      <button
+                        key={u}
+                        type="button"
+                        role="radio"
+                        aria-checked={form.packUnit === u}
+                        onClick={() => set({ packUnit: u })}
+                        className={`rounded-full px-2.5 py-1 text-xs font-strong transition-colors
+                          ${form.packUnit === u ? "bg-selected text-fg" : "bg-subtle text-fg-2"}`}
+                      >
+                        {u}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+            {perBase && form.unit !== "kg" && form.unit !== "L" && (
+              <p className="mt-2 flex items-baseline justify-between text-sm font-meta text-fg-2">
+                <span>Preço por {perBase.unit}</span>
+                <span className="font-strong text-fg tabular-nums">{formatPerBase(perBase)}</span>
+              </p>
+            )}
           </section>
 
           {/* Mercado */}
@@ -259,35 +341,68 @@ export default function ItemSheet({ item: openItem, stores, lockedStore, onClose
   );
 }
 
-function PriceRow({ store, price, unit, note, best }) {
+function PriceRow({ store, price, per, pack, base, note, best }) {
   return (
     <li className="flex items-center gap-3 px-3 py-2.5">
       <StoreBadge store={store} size={30} />
       <div className="min-w-0 flex-1">
         <p className="truncate font-strong">{store.name}</p>
-        <p className="text-xs text-fg-3">{note}</p>
+        <p className="truncate text-xs text-fg-3">{[note, pack].filter(Boolean).join(" · ")}</p>
       </div>
       {best && <span className="rounded-full bg-accent-soft px-2 py-0.5 text-[11px] font-strong text-accent">Mais barato</span>}
-      <span className="font-strong tabular-nums">
-        {formatEuro(price)}
-        {unit}
+      <span className="text-right">
+        <span className="block font-strong tabular-nums">
+          {formatEuro(price)}
+          {per}
+        </span>
+        {base && <span className="block text-[11px] text-fg-3 tabular-nums">{formatPerBase(base)}</span>}
       </span>
     </li>
   );
 }
 
+/** "500" + "g" → { packSize: 500, packUnit: "g" }; vazio ou inválido → null. */
+function parsePack(text, unit) {
+  const size = Number(String(text ?? "").replace(",", "."));
+  return text && size > 0 ? { packSize: size, packUnit: unit } : null;
+}
+
+function samePack(a, b) {
+  if (!a || !b) return !a && !b;
+  return a.packSize === b.packSize && a.packUnit === b.packUnit;
+}
+
 /**
- * Mercados onde, da última vez, este produto ficou mais barato do que o preço escrito agora
- * (mesma unidade). Do mais barato para o mais caro.
+ * Mercados onde, da última vez, este produto ficou mais barato do que agora.
+ *  - Se der para comparar por kg/L (vendido a peso, ou com tamanho de embalagem dos dois lados),
+ *    compara por aí — serve para embalagens de tamanhos diferentes (mode "base").
+ *  - Senão, compara o preço da unidade, só com a mesma unidade e a mesma embalagem (mode "unit").
+ * Devolve { mode, cheaper: [{ store, price, ref }] } (do mais barato para o mais caro) ou null.
  */
-function cheaperElsewhere(products, name, storeId, price, unit, stores) {
+function cheaperElsewhere(products, name, storeId, current, stores) {
   const product = products?.find((p) => p.key === normalizeName(name));
-  if (!product) return [];
-  const sameUnit = (u) => (u || "un") === (unit || "un");
-  return product.prices
-    .filter((p) => p.storeId != null && p.storeId !== storeId && sameUnit(p.unit) && Number(p.unitPrice) < price)
-    .sort((a, b) => Number(a.unitPrice) - Number(b.unitPrice))
-    .map((p) => ({ store: findStore(stores, p.storeId), price: p }));
+  if (!product) return null;
+  const others = product.prices.filter((p) => p.storeId != null && p.storeId !== storeId);
+  const sameUnit = (u) => (u || "un") === (current.unit || "un");
+  const packOf = (p) => (p.packSize != null ? { packSize: Number(p.packSize), packUnit: p.packUnit } : null);
+
+  const byBase = current.perBase
+    ? others
+        .filter((p) => p.pricePerBase != null && p.baseUnit === current.perBase.unit)
+        .map((p) => ({ price: p, ref: Number(p.pricePerBase) }))
+        .filter((c) => c.ref < current.perBase.value - 0.004)
+    : [];
+  const byUnit = others
+    .filter((p) => sameUnit(p.unit) && samePack(packOf(p), current.pack))
+    .map((p) => ({ price: p, ref: Number(p.unitPrice) }))
+    .filter((c) => c.ref < current.price);
+
+  const [mode, list] = byBase.length ? ["base", byBase] : ["unit", byUnit];
+  if (!list.length) return null;
+  return {
+    mode,
+    cheaper: list.sort((a, b) => a.ref - b.ref).map((c) => ({ ...c, store: findStore(stores, c.price.storeId) })),
+  };
 }
 
 function roundQty(n) {

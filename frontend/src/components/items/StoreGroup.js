@@ -1,16 +1,63 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
-import { ShoppingBag } from "lucide-react";
+import { CircleCheck, ShoppingBag } from "lucide-react";
+import ThemedIcon from "@/components/ui/ThemedIcon";
+import { SECTIONS, sectionOf } from "@/lib/catalog";
 import { formatEuro } from "@/lib/format";
 import { computeTotals } from "@/lib/totals";
 import StoreBadge from "@/components/stores/StoreBadge";
 import ItemRow from "./ItemRow";
 
-/** Bloco de itens de um mercado: cabeçalho com subtotal + itens (riscados vão para o fim). */
-export default function StoreGroup({ store, items, showHeader = true, showStoreOnItems = false, storesById, onToggle, onOpen, onDelete, onCheckout }) {
+/**
+ * Bloco de itens de um mercado: cabeçalho com subtotal + itens (riscados vão para o fim).
+ * bySection: arruma os itens por secção da loja (frutas, padaria, talho…), pela ordem em que
+ * se percorre o supermercado; os riscados ficam no fim, em "No carrinho".
+ */
+export default function StoreGroup({
+  store,
+  items,
+  showHeader = true,
+  showStoreOnItems = false,
+  bySection = false,
+  storesById,
+  onToggle,
+  onOpen,
+  onDelete,
+  onCheckout,
+}) {
   const totals = computeTotals(items);
   const sorted = [...items].sort((a, b) => Number(a.checked) - Number(b.checked));
+
+  const renderItem = (item) => (
+    <ItemRow
+      key={item.id}
+      item={item}
+      store={storesById?.(item.storeId)}
+      showStore={showStoreOnItems}
+      onToggle={onToggle}
+      onOpen={onOpen}
+      onDelete={onDelete}
+    />
+  );
+
+  let rows = sorted.map(renderItem);
+  if (bySection) {
+    const sections = groupBySection(sorted.filter((i) => !i.checked));
+    const inCart = sorted.filter((i) => i.checked);
+    // Com uma só secção, os títulos não ajudam: fica a lista simples.
+    if (sections.length > 1) {
+      rows = [
+        ...sections.flatMap(({ section, items: sectionItems }) => [
+          <SectionTitle key={`secao-${section.id}`} emoji={section.emoji} icon={section.icon} name={section.name} />,
+          ...sectionItems.map(renderItem),
+        ]),
+        ...(inCart.length
+          ? [<SectionTitle key="secao-carrinho" emoji="✅" icon={CircleCheck} name="No carrinho" />, ...inCart.map(renderItem)]
+          : []),
+      ];
+    }
+  }
 
   return (
     <motion.section layout className="space-y-2">
@@ -21,7 +68,13 @@ export default function StoreGroup({ store, items, showHeader = true, showStoreO
             <h2 className="truncate heading text-lg leading-tight">{store.name}</h2>
             <p className="text-xs font-meta text-fg-3">
               {totals.checked} de {totals.count} no carrinho
-              {totals.estimate > 0 && <> · ~{formatEuro(totals.estimate)}</>}
+              {totals.estimate > 0 && (
+                <>
+                  {" "}
+                  · {totals.estimated > 0 && "~"}
+                  {formatEuro(totals.estimate)}
+                </>
+              )}
             </p>
           </div>
           <AnimatePresence>
@@ -43,20 +96,34 @@ export default function StoreGroup({ store, items, showHeader = true, showStoreO
         </div>
       )}
       <ul className="space-y-2">
-        <AnimatePresence initial={false}>
-          {sorted.map((item) => (
-            <ItemRow
-              key={item.id}
-              item={item}
-              store={storesById?.(item.storeId)}
-              showStore={showStoreOnItems}
-              onToggle={onToggle}
-              onOpen={onOpen}
-              onDelete={onDelete}
-            />
-          ))}
-        </AnimatePresence>
+        <AnimatePresence initial={false}>{rows}</AnimatePresence>
       </ul>
     </motion.section>
   );
+}
+
+function SectionTitle({ emoji, icon, name }) {
+  return (
+    <motion.li
+      layout
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      className="flex items-center gap-1.5 px-1 pt-2 text-xs font-strong tracking-wide text-fg-3 uppercase"
+    >
+      <ThemedIcon emoji={emoji} icon={icon} iconClassName="h-3.5 w-3.5" />
+      {name}
+    </motion.li>
+  );
+}
+
+/** Itens agrupados por secção, pela ordem das secções na loja. */
+function groupBySection(items) {
+  const bySection = new Map();
+  for (const item of items) {
+    const section = sectionOf(item.name);
+    if (!bySection.has(section.id)) bySection.set(section.id, { section, items: [] });
+    bySection.get(section.id).items.push(item);
+  }
+  return SECTIONS.map((s) => bySection.get(s.id)).filter(Boolean);
 }

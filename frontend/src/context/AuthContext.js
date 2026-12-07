@@ -2,6 +2,8 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { api, getToken, LOGOUT_EVENT, setToken, wakeServer } from "@/lib/api";
+import { outbox } from "@/lib/outbox";
+import { clearPersistedCache } from "@/lib/swrCache";
 import { useActivity } from "./ActivityContext";
 
 const AuthContext = createContext(null);
@@ -13,6 +15,32 @@ const WAKE_RETRY_MS = 3000;
 const WAKE_ATTEMPTS = 30;
 /** Se o servidor não responder neste tempo, mostra logo o aviso "A acordar o servidor…". */
 const SLOW_MS = 2500;
+/** Último utilizador conhecido neste dispositivo: a app abre logo, mesmo sem rede. */
+const USER_KEY = "carrinho.user";
+
+function readCachedUser() {
+  try {
+    return JSON.parse(localStorage.getItem(USER_KEY) || "null");
+  } catch {
+    return null;
+  }
+}
+
+function writeCachedUser(user) {
+  try {
+    if (user) localStorage.setItem(USER_KEY, JSON.stringify(user));
+    else localStorage.removeItem(USER_KEY);
+  } catch {
+    /* sem armazenamento: só não abre offline */
+  }
+}
+
+/** Ao sair (ou com a sessão expirada): apaga tudo o que ficou guardado deste utilizador no dispositivo. */
+function clearLocalData() {
+  writeCachedUser(null);
+  clearPersistedCache();
+  outbox.clear();
+}
 
 /**
  * Guarda o utilizador autenticado.
@@ -32,6 +60,11 @@ export function AuthProvider({ children }) {
     setUserState((prev) => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next));
   }, []);
 
+  // Guarda o utilizador no dispositivo para a próxima abertura (ver refresh).
+  useEffect(() => {
+    if (user) writeCachedUser(user);
+  }, [user]);
+
   /**
    * Confirma a sessão no arranque. No alojamento grátis o servidor "adormece" e pode levar
    * até ~1 minuto a acordar: enquanto não responder, fica em "waking" e tenta outra vez,
@@ -43,6 +76,19 @@ export function AuthProvider({ children }) {
       wakeServer();
       setUser(null);
       setStatus("anonymous");
+      return;
+    }
+    // Já entrou neste dispositivo: abre logo com os dados guardados (sem rede, ou com o servidor a
+    // acordar) e confirma a sessão em segundo plano. Sessão expirada (401) → volta ao login.
+    const cached = readCachedUser();
+    if (cached) {
+      setUser(cached);
+      setStatus("authenticated");
+      try {
+        setUser(await api("/api/me"));
+      } catch {
+        /* sem rede: continua com os dados guardados; o 401 é tratado pelo evento de logout */
+      }
       return;
     }
     // O servidor a dormir não falha logo — fica à espera. Passado um pouco, explica porquê.
@@ -81,6 +127,7 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     refresh();
     const onLogout = () => {
+      clearLocalData();
       setUser(null);
       setStatus("anonymous");
     };
@@ -104,6 +151,7 @@ export function AuthProvider({ children }) {
 
   const handleAuth = useCallback(
     ({ token, user }) => {
+      clearLocalData(); // dados de outra sessão neste dispositivo não se misturam
       setToken(token);
       setUser(user);
       setStatus("authenticated");
@@ -135,6 +183,7 @@ export function AuthProvider({ children }) {
   const logout = useCallback(
     (reason) => {
       setToken(null);
+      clearLocalData();
       setUser(null);
       setStatus(reason === "removed" ? "removed" : "signedOut");
     },

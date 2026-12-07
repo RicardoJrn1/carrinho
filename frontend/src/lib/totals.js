@@ -5,11 +5,13 @@ import { roundCents } from "./format";
  *  - cart:      soma dos itens riscados com preço (o que já está no carrinho)
  *  - estimate:  previsão total da lista (preço anotado, ou último preço conhecido)
  *  - missing:   itens sem preço nem histórico (não entram na estimativa)
+ *  - estimated: itens contados pelo último preço conhecido (não anotado) → a previsão é aproximada ("~")
  */
 export function computeTotals(items) {
   let cart = 0;
   let estimate = 0;
   let missing = 0;
+  let estimated = 0;
   let checked = 0;
 
   for (const item of items) {
@@ -19,12 +21,14 @@ export function computeTotals(items) {
     if (item.checked && item.unitPrice != null) cart += qty * Number(item.unitPrice);
     if (price != null) estimate += qty * Number(price);
     else missing++;
+    if (item.unitPrice == null && item.estimatedUnitPrice != null) estimated++;
   }
 
   return {
     cart: roundCents(cart),
     estimate: roundCents(estimate),
     missing,
+    estimated,
     checked,
     count: items.length,
   };

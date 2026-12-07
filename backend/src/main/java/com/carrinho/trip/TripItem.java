@@ -39,15 +39,25 @@ public class TripItem {
     @Column(precision = 12, scale = 2)
     private BigDecimal lineTotal;
 
+    /** Embalagem (ex.: 500 g), para poder repor o item ao desfazer a compra. */
+    @Column(precision = 10, scale = 3)
+    private BigDecimal packSize;
+
+    @Column(length = 4)
+    private String packUnit;
+
     protected TripItem() {
     }
 
-    public TripItem(String name, BigDecimal quantity, String unit, BigDecimal unitPrice, BigDecimal lineTotal) {
+    public TripItem(String name, BigDecimal quantity, String unit, BigDecimal unitPrice, BigDecimal lineTotal,
+                    BigDecimal packSize, String packUnit) {
         this.name = name;
         this.quantity = quantity;
         this.unit = unit;
         this.unitPrice = unitPrice;
         this.lineTotal = lineTotal;
+        this.packSize = packSize;
+        this.packUnit = packUnit;
     }
 
     public Long getId() { return id; }
@@ -58,4 +68,6 @@ public class TripItem {
     public String getUnit() { return unit; }
     public BigDecimal getUnitPrice() { return unitPrice; }
     public BigDecimal getLineTotal() { return lineTotal; }
+    public BigDecimal getPackSize() { return packSize; }
+    public String getPackUnit() { return packUnit; }
 }

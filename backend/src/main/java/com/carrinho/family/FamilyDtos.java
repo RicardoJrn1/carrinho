@@ -1,7 +1,10 @@
 package com.carrinho.family;
 
+import java.math.BigDecimal;
 import java.util.List;
 
+import jakarta.validation.constraints.DecimalMax;
+import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
@@ -24,6 +27,12 @@ public final class FamilyDtos {
                             boolean familyLogin) {
     }
 
-    public record FamilyDto(Long id, String name, String inviteCode, Long ownerId, List<MemberDto> members) {
+    /** monthlyBudget = null ou 0 → sem orçamento. */
+    public record BudgetRequest(@DecimalMin("0") @DecimalMax("999999") BigDecimal monthlyBudget) {
+    }
+
+    /** monthlyBudget: orçamento mensal para compras (null se não definido). */
+    public record FamilyDto(Long id, String name, String inviteCode, Long ownerId, BigDecimal monthlyBudget,
+                            List<MemberDto> members) {
     }
 }

@@ -9,6 +9,10 @@ const nextConfig = {
   async redirects() {
     return [{ source: "/", destination: "/entrar", permanent: false }];
   },
+  // O service worker tem de ser sempre o mais recente (as versões novas da app chegam por ele).
+  async headers() {
+    return [{ source: "/sw.js", headers: [{ key: "Cache-Control", value: "no-cache, no-store, must-revalidate" }] }];
+  },
   async rewrites() {
     return [{ source: "/api/:path*", destination: `${BACKEND_URL}/api/:path*` }];
   },

@@ -16,6 +16,9 @@ import com.carrinho.trip.TripDtos.CheckoutRequest;
 import com.carrinho.trip.TripDtos.StatsDto;
 import com.carrinho.trip.TripDtos.TripDetailDto;
 import com.carrinho.trip.TripDtos.TripSummaryDto;
+import com.carrinho.trip.TripDtos.UndoCheckoutRequest;
+
+import jakarta.validation.Valid;
 
 @RestController
 @RequestMapping("/api")
@@ -41,6 +44,13 @@ public class TripController {
     @GetMapping("/trips/{tripId}")
     public TripDetailDto detail(@PathVariable Long tripId) {
         return tripService.detail(tripId);
+    }
+
+    /** Desfaz uma compra finalizada: os itens voltam (riscados) para a lista indicada. */
+    @PostMapping("/trips/{tripId}/undo")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void undo(@PathVariable Long tripId, @Valid @RequestBody UndoCheckoutRequest request) {
+        tripService.undo(tripId, request.listId());
     }
 
     @GetMapping("/stats")

@@ -28,6 +28,11 @@ export function formatQuantity(value) {
   return n.toLocaleString("pt-PT", { maximumFractionDigits: 3 });
 }
 
+/** plural(1, "item", "itens") → "1 item"; plural(3, …) → "3 itens". */
+export function plural(count, one, many) {
+  return `${count} ${Number(count) === 1 ? one : many}`;
+}
+
 /** Arredonda a cêntimos, evitando 0.1 + 0.2 = 0.30000000000000004 */
 export function roundCents(value) {
   return Math.round(Number(value) * 100) / 100;

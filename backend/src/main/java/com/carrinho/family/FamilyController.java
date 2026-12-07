@@ -5,10 +5,12 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.carrinho.family.FamilyDtos.BudgetRequest;
 import com.carrinho.family.FamilyDtos.CreateFamilyRequest;
 import com.carrinho.family.FamilyDtos.FamilyDto;
 import com.carrinho.family.FamilyDtos.JoinFamilyRequest;
@@ -51,6 +53,12 @@ public class FamilyController {
     @PatchMapping("/me")
     public FamilyDto rename(@Valid @RequestBody RenameFamilyRequest request) {
         return familyService.rename(request.name());
+    }
+
+    /** Qualquer membro: define o orçamento mensal (null ou 0 tira o orçamento). */
+    @PutMapping("/me/budget")
+    public FamilyDto budget(@Valid @RequestBody BudgetRequest request) {
+        return familyService.setBudget(request.monthlyBudget());
     }
 
     /** Só o responsável: aprova um pedido para entrar. */

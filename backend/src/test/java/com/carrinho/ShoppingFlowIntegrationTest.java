@@ -4,6 +4,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -480,6 +481,99 @@ class ShoppingFlowIntegrationTest {
         JsonNode bananas = call(auth(post("/api/lists/" + l2 + "/items"), rita), "{\"name\":\"Bananas\"}", 201);
         assert bananas.get("unit").asText().equals("kg");
         assert p.apply(bananas).compareTo(new java.math.BigDecimal("1.29")) == 0;
+    }
+
+    /** Orçamento mensal, gastos por mês e desfazer uma compra finalizada. */
+    @Test
+    void budgetMonthsAndUndoCheckout() throws Exception {
+        String sara = register("sara");
+        call(auth(post("/api/families"), sara), "{\"name\":\"Casa Sara\"}", 200);
+        long pingoDoce = findStore(call(auth(get("/api/stores"), sara), null, 200), "Pingo Doce");
+
+        // Orçamento: definir, aparece na família e nas estatísticas; 0 tira
+        JsonNode fam = call(auth(put("/api/families/me/budget"), sara), "{\"monthlyBudget\":400}", 200);
+        assert fam.get("monthlyBudget").decimalValue().compareTo(new java.math.BigDecimal("400")) == 0;
+
+        long listId = call(auth(post("/api/lists"), sara), "{\"name\":\"PD\",\"storeId\":" + pingoDoce + "}", 201)
+                .get("id").asLong();
+        long leite = call(auth(post("/api/lists/" + listId + "/items"), sara),
+                "{\"name\":\"Leite\",\"quantity\":2,\"unitPrice\":0.9}", 201).get("id").asLong();
+        call(auth(patch("/api/items/" + leite), sara), "{\"checked\":true}", 200);
+        long tripId = call(auth(post("/api/lists/" + listId + "/checkout"), sara),
+                "{\"storeId\":" + pingoDoce + "}", 201).get("id").asLong();
+
+        JsonNode stats = call(auth(get("/api/stats"), sara), null, 200);
+        assert stats.get("monthlyBudget").decimalValue().compareTo(new java.math.BigDecimal("400")) == 0;
+        JsonNode months = stats.get("months");
+        assert months.size() == 6;
+        JsonNode thisMonth = months.get(5);
+        assert thisMonth.get("month").asText().equals(java.time.YearMonth.now(java.time.ZoneId.of("Europe/Lisbon")).toString());
+        assert thisMonth.get("total").decimalValue().compareTo(new java.math.BigDecimal("1.80")) == 0;
+        assert thisMonth.get("trips").asInt() == 1;
+        assert months.get(0).get("total").decimalValue().signum() == 0;
+
+        // Desfazer: o leite volta riscado (com preço) e a compra sai do histórico
+        assert call(auth(get("/api/lists/" + listId), sara), null, 200).get("items").size() == 0;
+        mvc.perform(auth(post("/api/trips/" + tripId + "/undo"), sara).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"listId\":" + listId + "}")).andExpect(status().isNoContent());
+        JsonNode back = call(auth(get("/api/lists/" + listId), sara), null, 200).get("items");
+        assert back.size() == 1;
+        assert back.get(0).get("checked").asBoolean();
+        assert back.get(0).get("quantity").decimalValue().compareTo(new java.math.BigDecimal("2")) == 0;
+        assert back.get(0).get("unitPrice").decimalValue().compareTo(new java.math.BigDecimal("0.9")) == 0;
+        assert call(auth(get("/api/trips"), sara), null, 200).size() == 0;
+        assert call(auth(get("/api/stats"), sara), null, 200).get("spentThisMonth").decimalValue().signum() == 0;
+
+        // Outra família não pode desfazer compras desta
+        long trip2 = call(auth(post("/api/lists/" + listId + "/checkout"), sara),
+                "{\"storeId\":" + pingoDoce + "}", 201).get("id").asLong();
+        String tiago = register("tiago");
+        call(auth(post("/api/families"), tiago), "{\"name\":\"Casa Tiago\"}", 200);
+        long otherList = call(auth(post("/api/lists"), tiago), "{\"name\":\"X\"}", 201).get("id").asLong();
+        mvc.perform(auth(post("/api/trips/" + trip2 + "/undo"), tiago).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"listId\":" + otherList + "}")).andExpect(status().isForbidden());
+
+        JsonNode cleared = call(auth(put("/api/families/me/budget"), sara), "{\"monthlyBudget\":0}", 200);
+        assert !cleared.has("monthlyBudget");
+    }
+
+    /** Embalagens de tamanhos diferentes: o mais barato é o de menor preço por kg. */
+    @Test
+    void packSizeComparesPricePerKg() throws Exception {
+        String vera = register("vera");
+        call(auth(post("/api/families"), vera), "{\"name\":\"Casa Vera\"}", 200);
+        JsonNode stores = call(auth(get("/api/stores"), vera), null, 200);
+        long pingoDoce = findStore(stores, "Pingo Doce");
+        long lidl = findStore(stores, "Lidl");
+        long semana = call(auth(post("/api/lists"), vera), "{\"name\":\"Semana\"}", 201).get("id").asLong();
+
+        // Pingo Doce: 1 kg a 1,29 € · Lidl: 500 g a 0,79 € (mais barato por embalagem, mais caro por kg)
+        call(auth(post("/api/lists/" + semana + "/items"), vera),
+                "{\"name\":\"Massa\",\"storeId\":" + pingoDoce + ",\"unitPrice\":1.29,\"packSize\":1,\"packUnit\":\"kg\"}", 201);
+        JsonNode lidlItem = call(auth(post("/api/lists/" + semana + "/items"), vera),
+                "{\"name\":\"Massa\",\"storeId\":" + lidl + ",\"unitPrice\":0.79,\"packSize\":500,\"packUnit\":\"g\"}", 201);
+        assert lidlItem.get("packSize").decimalValue().compareTo(new java.math.BigDecimal("500")) == 0;
+        assert lidlItem.get("packUnit").asText().equals("g");
+
+        JsonNode product = call(auth(get("/api/prices").param("q", "massa"), vera), null, 200).get(0);
+        assert product.get("cheapestStoreId").asLong() == pingoDoce;
+        for (JsonNode p : product.get("prices")) {
+            assert p.get("baseUnit").asText().equals("kg");
+            java.math.BigDecimal expected = p.get("storeId").asLong() == lidl ? new java.math.BigDecimal("1.58")
+                    : new java.math.BigDecimal("1.29");
+            assert p.get("pricePerBase").decimalValue().compareTo(expected) == 0;
+        }
+
+        // Item novo no Lidl vem com o preço e a embalagem guardados
+        JsonNode again = call(auth(post("/api/lists/" + semana + "/items"), vera),
+                "{\"name\":\"massa\",\"storeId\":" + lidl + "}", 201);
+        assert again.get("packSize").decimalValue().compareTo(new java.math.BigDecimal("500")) == 0;
+
+        // Tirar a embalagem; unidade inválida é recusada
+        JsonNode noPack = call(auth(patch("/api/items/" + again.get("id").asLong()), vera), "{\"clearPack\":true}", 200);
+        assert !noPack.has("packSize");
+        mvc.perform(auth(patch("/api/items/" + again.get("id").asLong()), vera).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"packSize\":2,\"packUnit\":\"caixas\"}")).andExpect(status().isBadRequest());
     }
 
     // ---------- utilitários ----------

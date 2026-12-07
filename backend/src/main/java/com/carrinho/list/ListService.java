@@ -21,6 +21,7 @@ import com.carrinho.list.ListDtos.ListSummaryDto;
 import com.carrinho.list.ListDtos.OpenItemDto;
 import com.carrinho.list.ListDtos.UpdateItemRequest;
 import com.carrinho.list.ListDtos.UpdateListRequest;
+import com.carrinho.price.PackSize;
 import com.carrinho.price.PriceDtos.Estimate;
 import com.carrinho.price.PriceService;
 import com.carrinho.price.PriceService.EstimateLookup;
@@ -172,9 +173,11 @@ public class ListService {
         } else {
             item.setStore(request.storeId() != null ? requireStore(request.storeId()) : null);
         }
+        PackSize.validate(request.packSize(), request.packUnit());
+        item.setPack(request.packSize(), request.packUnit());
         if (request.unitPrice() != null) {
             item.setUnitPrice(request.unitPrice());
-            priceService.remember(list.getFamily(), item.getName(), item.getStore(), item.getUnitPrice(), item.getUnit());
+            rememberPrice(item);
         } else {
             applyLastPrice(item, list.getFamily().getId()); // ex.: arroz no Pingo Doce → 0,89 € da última vez
         }
@@ -208,12 +211,22 @@ public class ListService {
             item.setStore(requireStore(request.storeId()));
         }
         boolean storeChanged = !Objects.equals(storeBefore, item.getStore() != null ? item.getStore().getId() : null);
+        boolean packChanged = false;
+        if (Boolean.TRUE.equals(request.clearPack())) {
+            packChanged = item.getPackSize() != null;
+            item.setPack(null, null);
+        } else if (request.packSize() != null) {
+            PackSize.validate(request.packSize(), request.packUnit());
+            packChanged = !PackSize.same(item.getPackSize(), item.getPackUnit(), request.packSize(), request.packUnit());
+            item.setPack(request.packSize(), request.packUnit());
+        }
         if (Boolean.TRUE.equals(request.clearPrice())) {
             item.setUnitPrice(null);
         } else if (request.unitPrice() != null) {
             item.setUnitPrice(request.unitPrice());
-            priceService.remember(item.getList().getFamily(), item.getName(), item.getStore(),
-                    item.getUnitPrice(), item.getUnit());
+            rememberPrice(item);
+        } else if (packChanged && item.getUnitPrice() != null && !storeChanged) {
+            rememberPrice(item); // mesmo preço, mas agora com o tamanho da embalagem
         } else if (storeChanged) {
             // Mudou de mercado sem dizer o preço: passa a valer o último preço do mercado novo (se houver).
             item.setUnitPrice(null);
@@ -282,8 +295,37 @@ public class ListService {
             }
             if (PriceService.sameUnit(item.getUnit(), last.getUnit())) {
                 item.setUnitPrice(last.getUnitPrice());
+                if (item.getPackSize() == null) {
+                    item.setPack(last.getPackSize(), last.getPackUnit());
+                }
             }
         });
+    }
+
+    /** Guarda o preço do item como o preço do produto no mercado do item. */
+    private void rememberPrice(ListItem item) {
+        priceService.remember(item.getList().getFamily(), item.getName(), item.getStore(), item.getUnitPrice(),
+                item.getUnit(), item.getPackSize(), item.getPackUnit());
+    }
+
+    /**
+     * Repõe um item comprado na lista (ao desfazer uma compra finalizada): fica riscado,
+     * com o preço que tinha. Numa lista "de um mercado" vai sempre para esse mercado.
+     */
+    @Transactional
+    public void restoreItem(ShoppingList list, Store store, String name, BigDecimal quantity, String unit,
+                            BigDecimal unitPrice, BigDecimal packSize, String packUnit) {
+        ListItem item = new ListItem();
+        item.setList(list);
+        item.setName(name);
+        item.setQuantity(quantity);
+        item.setUnit(unit);
+        item.setStore(list.getStore() != null ? list.getStore() : store);
+        item.setUnitPrice(unitPrice);
+        item.setPack(packSize, packUnit);
+        item.setChecked(true);
+        item.setAddedBy(currentUser.get());
+        items.save(item);
     }
 
     private ItemDto toDto(ListItem item) {
@@ -306,6 +348,8 @@ public class ListService {
                 item.isChecked(),
                 item.getUnitPrice(),
                 item.lineTotal(),
+                item.getPackSize(),
+                item.getPackUnit(),
                 estimate != null ? estimate.unitPrice() : null,
                 estimate != null && estimate.fromOtherStore(),
                 addedBy != null ? addedBy.getName() : null,

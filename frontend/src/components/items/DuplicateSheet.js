@@ -10,6 +10,7 @@ import { usePrices } from "@/hooks/useApi";
 import { formatEuro, formatQuantity } from "@/lib/format";
 import { findStore } from "@/lib/stores";
 import { normalizeName } from "@/lib/text";
+import { comparableByBase, formatPack } from "@/lib/unitPrice";
 
 /**
  * Aviso antes de adicionar um produto que já está numa lista da família
@@ -104,16 +105,19 @@ function PriceComparison({ name, storeIds, stores }) {
   const ids = [...new Set(storeIds.filter((id) => id != null))];
   if (!product || ids.length === 0) return null;
 
-  const rows = ids
-    .map((id) => ({ store: findStore(stores, id), price: product.prices.find((p) => p.storeId === id) }))
-    .sort((a, b) => (a.price?.unitPrice ?? Infinity) - (b.price?.unitPrice ?? Infinity));
+  const found = ids.map((id) => ({ store: findStore(stores, id), price: product.prices.find((p) => p.storeId === id) }));
+  // Embalagens diferentes (com tamanho conhecido): compara o preço por kg/L.
+  const byBase = comparableByBase(found.filter((r) => r.price).map((r) => r.price));
+  const ref = (r) => (r.price ? Number(byBase ? r.price.pricePerBase : r.price.unitPrice) : Infinity);
+  const rows = found.sort((a, b) => ref(a) - ref(b));
   const priced = rows.filter((r) => r.price);
   if (priced.length === 0) return null;
 
   const cheapest = priced[0];
   const priciest = priced[priced.length - 1];
-  const diff = priced.length > 1 ? Number(priciest.price.unitPrice) - Number(cheapest.price.unitPrice) : 0;
-  const pct = diff > 0 ? Math.round((diff / Number(priciest.price.unitPrice)) * 100) : 0;
+  const diff = priced.length > 1 ? ref(priciest) - ref(cheapest) : 0;
+  const pct = diff > 0 ? Math.round((diff / ref(priciest)) * 100) : 0;
+  const per = byBase ? `/${cheapest.price.baseUnit}` : "";
 
   return (
     <section className="rounded-control border border-line bg-surface p-3">
@@ -124,12 +128,23 @@ function PriceComparison({ name, storeIds, stores }) {
           return (
             <li key={store.id} className="flex items-center gap-2.5 text-sm">
               <StoreBadge store={store} size={22} />
-              <span className="flex-1 truncate font-meta">{store.name}</span>
+              <span className="flex-1 truncate font-meta">
+                {store.name}
+                {price?.packSize != null && (
+                  <span className="text-xs text-fg-3"> · {formatPack(price.packSize, price.packUnit)}</span>
+                )}
+              </span>
               {best && (
                 <span className="rounded-full bg-accent-soft px-2 py-0.5 text-[11px] font-strong text-accent">Mais barato</span>
               )}
-              <span className={`tabular-nums ${price ? "font-strong" : "text-fg-3"}`}>
+              <span className={`text-right tabular-nums ${price ? "font-strong" : "text-fg-3"}`}>
                 {price ? `${formatEuro(price.unitPrice)}${price.unit && price.unit !== "un" ? `/${price.unit}` : ""}` : "sem preço"}
+                {byBase && price && (
+                  <span className="block text-[11px] font-normal text-fg-3">
+                    {formatEuro(price.pricePerBase)}
+                    {per}
+                  </span>
+                )}
               </span>
             </li>
           );
@@ -138,7 +153,11 @@ function PriceComparison({ name, storeIds, stores }) {
       {diff > 0 && (
         <p className="mt-2.5 border-t border-line pt-2.5 text-sm text-fg-2">
           No <strong className="font-strong text-fg">{cheapest.store.name}</strong> fica{" "}
-          <strong className="font-strong text-accent">{formatEuro(diff)} mais barato</strong> ({pct}%) do que no{" "}
+          <strong className="font-strong text-accent">
+            {formatEuro(diff)}
+            {per} mais barato
+          </strong>{" "}
+          ({pct}%) do que no{" "}
           {priciest.store.name}.
         </p>
       )}

@@ -1,5 +1,6 @@
 package com.carrinho.family;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 
 import com.carrinho.user.User;
@@ -35,6 +36,10 @@ public class Family {
     @JoinColumn(name = "owner_id")
     private User owner;
 
+    /** Orçamento mensal da casa para compras (opcional). */
+    @Column(precision = 10, scale = 2)
+    private BigDecimal monthlyBudget;
+
     @Column(nullable = false)
     private Instant createdAt = Instant.now();
 
@@ -47,4 +52,6 @@ public class Family {
     public void setOwner(User owner) { this.owner = owner; }
     public boolean isOwner(User user) { return owner != null && owner.getId().equals(user.getId()); }
     public Instant getCreatedAt() { return createdAt; }
+    public BigDecimal getMonthlyBudget() { return monthlyBudget; }
+    public void setMonthlyBudget(BigDecimal monthlyBudget) { this.monthlyBudget = monthlyBudget; }
 }

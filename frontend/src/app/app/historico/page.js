@@ -3,6 +3,9 @@
 import { motion } from "framer-motion";
 import { ChevronRight, Receipt } from "lucide-react";
 import { useState } from "react";
+import BudgetMeter from "@/components/history/BudgetMeter";
+import BudgetSheet from "@/components/history/BudgetSheet";
+import MonthlyChart from "@/components/history/MonthlyChart";
 import StoreStatsCard from "@/components/history/StoreStatsCard";
 import TripSheet from "@/components/history/TripSheet";
 import PageHeader from "@/components/layout/PageHeader";
@@ -10,7 +13,7 @@ import StoreBadge from "@/components/stores/StoreBadge";
 import EmptyState from "@/components/ui/EmptyState";
 import { PageLoader } from "@/components/ui/Spinner";
 import { useStats, useStores, useTrips } from "@/hooks/useApi";
-import { formatEuro, formatShortDate } from "@/lib/format";
+import { formatEuro, formatShortDate, plural } from "@/lib/format";
 import { findStore } from "@/lib/stores";
 
 export default function HistoryPage() {
@@ -18,6 +21,7 @@ export default function HistoryPage() {
   const { data: trips } = useTrips();
   const { data: stores = [] } = useStores();
   const [openTrip, setOpenTrip] = useState(null);
+  const [editingBudget, setEditingBudget] = useState(false);
 
   if (!stats || !trips) return <PageLoader />;
 
@@ -34,7 +38,12 @@ export default function HistoryPage() {
           icon={Receipt}
           title="Ainda sem compras"
           text="Quando finalizar uma compra numa lista, o total e os preços aparecem aqui para servir de base à próxima vez."
-        />
+        >
+          <div className="w-72 max-w-full rounded-card border border-line bg-surface p-4 text-left">
+            <p className="text-sm font-strong text-fg-2">Orçamento mensal</p>
+            <BudgetMeter spent={stats.spentThisMonth} budget={stats.monthlyBudget} onEdit={() => setEditingBudget(true)} />
+          </div>
+        </EmptyState>
       ) : (
         <>
           <motion.div
@@ -54,7 +63,14 @@ export default function HistoryPage() {
                 "sem dados do mês passado"
               )}
             </p>
+            <BudgetMeter spent={stats.spentThisMonth} budget={stats.monthlyBudget} onEdit={() => setEditingBudget(true)} />
           </motion.div>
+
+          {stats.months?.length > 0 && (
+            <div className="mb-8">
+              <MonthlyChart months={stats.months} budget={stats.monthlyBudget} />
+            </div>
+          )}
 
           <h2 className="mb-3 heading text-xl">Por mercado</h2>
           <ul className="mb-8 space-y-3">
@@ -88,7 +104,7 @@ export default function HistoryPage() {
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-strong">{store.name}</span>
                       <span className="block text-xs font-meta text-fg-3">
-                        {formatShortDate(t.purchasedAt)} · {t.itemCount} itens{t.userName && ` · ${t.userName}`}
+                        {formatShortDate(t.purchasedAt)} · {plural(t.itemCount, "item", "itens")}{t.userName && ` · ${t.userName}`}
                       </span>
                     </span>
                     <span className="heading text-lg tabular-nums">{formatEuro(t.total)}</span>
@@ -100,6 +116,8 @@ export default function HistoryPage() {
           </ul>
         </>
       )}
+
+      <BudgetSheet open={editingBudget} onClose={() => setEditingBudget(false)} current={stats.monthlyBudget ?? null} />
 
       <TripSheet
         tripId={openTrip?.id}

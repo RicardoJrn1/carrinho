@@ -52,6 +52,9 @@
   --hero-to: #ffffff;
   --danger: #b42318;
   --danger-soft: #fbeceb;
+  --warning: #b54708; /* atenção: ex.: orçamento quase gasto */
+  --warning-soft: #fef0c7;
+  --chart: #1f6e4a; /* barras dos gráficos (contraste >= 3:1 com a superfície) */
   --link: #151515;
 
   --r-control: 0.625rem;
@@ -99,6 +102,9 @@
   --hero-to: #161617;
   --danger: #f97066;
   --danger-soft: #2c1816;
+  --warning: #fdb022;
+  --warning-soft: #33260f;
+  --chart: #3aa776;
   --link: #f2f2f0;
 
   --sh-soft: 0 0 0 1px rgb(255 255 255 / 0.02);
@@ -134,6 +140,9 @@
   --hero-to: #f0eafa;
   --danger: #d9776e;
   --danger-soft: #fde4e0;
+  --warning: #b7791f;
+  --warning-soft: #fff4d4;
+  --chart: #5e9e6d;
   --link: #e98f86;
 
   --r-control: 1rem;
@@ -178,6 +187,9 @@
   --color-hero-to: var(--hero-to);
   --color-danger: var(--danger);
   --color-danger-soft: var(--danger-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-chart: var(--chart);
   --color-link: var(--link);
 
   --radius-control: var(--r-control);

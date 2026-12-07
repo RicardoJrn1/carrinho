@@ -1,14 +1,15 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
-import { ChevronRight, ListPlus, Plus, UserPlus } from "lucide-react";
+import { ChevronRight, CircleAlert, ListPlus, Plus, TriangleAlert, UserPlus } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import PageHeader from "@/components/layout/PageHeader";
 import ListCard from "@/components/lists/ListCard";
 import ListFormSheet from "@/components/lists/ListFormSheet";
 import Avatar from "@/components/ui/Avatar";
+import ThemedIcon from "@/components/ui/ThemedIcon";
 import Button from "@/components/ui/Button";
 import EmptyState from "@/components/ui/EmptyState";
 import { PageLoader } from "@/components/ui/Spinner";
@@ -16,6 +17,8 @@ import { useToast } from "@/components/ui/Toast";
 import { useAuth } from "@/context/AuthContext";
 import { useFamily, useLists, useStats, useStores } from "@/hooks/useApi";
 import { api } from "@/lib/api";
+import { budgetStatus, monthName } from "@/lib/budget";
+import { precachePages } from "@/lib/pwa";
 import { capitalize, formatEuro, greeting } from "@/lib/format";
 
 export default function ListsPage() {
@@ -42,7 +45,16 @@ export default function ListsPage() {
     }
   };
 
+  // Guarda já as páginas das listas (e do resto da app) para abrirem sem rede.
+  const listIds = lists?.map((l) => l.id).join(",");
+  useEffect(() => {
+    if (listIds === undefined) return;
+    const listPages = listIds ? listIds.split(",").map((id) => `/app/lista/${id}`) : [];
+    precachePages(["/app", "/app/historico", "/app/precos", "/app/familia", ...listPages]);
+  }, [listIds]);
+
   const firstName = capitalize(user?.name);
+  const budget = stats ? budgetStatus(stats.spentThisMonth, stats.monthlyBudget) : null;
 
   return (
     <>
@@ -68,6 +80,7 @@ export default function ListsPage() {
             <p className="heading text-2xl">{formatEuro(stats.spentThisMonth)}</p>
             <p className="text-xs font-meta text-fg-3">
               {stats.tripsThisMonth} {stats.tripsThisMonth === 1 ? "compra" : "compras"}
+              {budget && ` · de ${formatEuro(budget.budget)}`}
             </p>
           </div>
           <div className="rounded-card bg-tint-2 p-4 moderno:border moderno:border-line">
@@ -76,6 +89,32 @@ export default function ListsPage() {
             <p className="text-xs font-meta text-fg-3">{user?.familyName}</p>
           </div>
         </motion.div>
+      )}
+
+      {budget && budget.level !== "ok" && (
+        <Link
+          href="/app/historico"
+          className={`mb-4 flex items-center gap-3 rounded-card border p-3.5 transition-colors
+            ${budget.level === "over" ? "border-danger/30 bg-danger-soft" : "border-warning/30 bg-warning-soft"}`}
+        >
+          <ThemedIcon
+            emoji={budget.level === "over" ? "🚨" : "⚠️"}
+            icon={budget.level === "over" ? CircleAlert : TriangleAlert}
+            iconClassName={`h-5 w-5 shrink-0 ${budget.level === "over" ? "text-danger" : "text-warning"}`}
+          />
+          <span className="flex-1 text-sm text-fg">
+            <strong className="font-strong">
+              {budget.level === "over"
+                ? `Passou o orçamento de ${monthName(currentMonth())}`
+                : `Já gastou ${budget.pct}% do orçamento de ${monthName(currentMonth())}`}
+            </strong>
+            <span className="block text-fg-2">
+              {formatEuro(budget.spent)} de {formatEuro(budget.budget)}
+              {budget.remaining >= 0 ? ` · faltam ${formatEuro(budget.remaining)}` : ` · ${formatEuro(-budget.remaining)} acima`}
+            </span>
+          </span>
+          <ChevronRight className="h-4 w-4 text-fg-3" />
+        </Link>
       )}
 
       {pendingRequests > 0 && (
@@ -135,4 +174,10 @@ export default function ListsPage() {
       <ListFormSheet open={creating} onClose={() => setCreating(false)} onSubmit={createList} />
     </>
   );
+}
+
+/** "2026-12" (mês atual, para o nome do mês no aviso de orçamento). */
+function currentMonth() {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
 }

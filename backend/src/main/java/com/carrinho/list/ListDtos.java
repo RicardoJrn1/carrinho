@@ -34,7 +34,10 @@ public final class ListDtos {
             @DecimalMin("0.001") @DecimalMax("9999") BigDecimal quantity,
             @Size(max = 10) String unit,
             Long storeId,
-            @DecimalMin("0") @DecimalMax("99999") BigDecimal unitPrice) {
+            @DecimalMin("0") @DecimalMax("99999") BigDecimal unitPrice,
+            /* Embalagem opcional (ex.: 500 + "g"), para o preço por kg/L. */
+            @DecimalMin("0.001") @DecimalMax("99999") BigDecimal packSize,
+            @Size(max = 4) String packUnit) {
     }
 
     /**
@@ -49,7 +52,10 @@ public final class ListDtos {
             Boolean clearStore,
             @DecimalMin("0") @DecimalMax("99999") BigDecimal unitPrice,
             Boolean clearPrice,
-            Boolean checked) {
+            Boolean checked,
+            @DecimalMin("0.001") @DecimalMax("99999") BigDecimal packSize,
+            @Size(max = 4) String packUnit,
+            Boolean clearPack) {
     }
 
     // ---------- Respostas ----------
@@ -67,6 +73,8 @@ public final class ListDtos {
             boolean checked,
             BigDecimal unitPrice,
             BigDecimal lineTotal,
+            BigDecimal packSize,
+            String packUnit,
             /* Último preço conhecido (histórico), usado quando ainda não há preço anotado. */
             BigDecimal estimatedUnitPrice,
             boolean estimateFromOtherStore,

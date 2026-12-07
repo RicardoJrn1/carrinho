@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import { ToastProvider } from "@/components/ui/Toast";
 import AuthGuard, { ONBOARDING_PATH } from "./AuthGuard";
 import BottomNav from "./BottomNav";
+import ConnectionStatus from "./ConnectionStatus";
 
 /** Estrutura comum da área autenticada (/app). */
 export default function AppShell({ children }) {
@@ -13,6 +14,7 @@ export default function AppShell({ children }) {
 
   return (
     <ToastProvider>
+      <ConnectionStatus />
       <AuthGuard>
         <main className={`mx-auto min-h-dvh max-w-lg px-4 ${showNav ? "pb-32" : "pb-40"}`}>{children}</main>
         {showNav && <BottomNav />}

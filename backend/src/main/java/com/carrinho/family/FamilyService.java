@@ -1,5 +1,6 @@
 package com.carrinho.family;
 
+import java.math.BigDecimal;
 import java.security.SecureRandom;
 import java.util.Comparator;
 import java.util.List;
@@ -94,6 +95,14 @@ public class FamilyService {
         return toDto(family);
     }
 
+    /** Qualquer membro da família define (ou tira, com null/0) o orçamento mensal. */
+    @Transactional
+    public FamilyDto setBudget(BigDecimal monthlyBudget) {
+        Family family = currentUser.family();
+        family.setMonthlyBudget(monthlyBudget == null || monthlyBudget.signum() == 0 ? null : monthlyBudget);
+        return toDto(family);
+    }
+
     /** Responsável aprova um pedido para entrar. */
     @Transactional
     public FamilyDto approve(Long memberId) {
@@ -162,7 +171,8 @@ public class FamilyService {
                         u.isFamilyLogin()))
                 .toList();
         Long ownerId = family.getOwner() != null ? family.getOwner().getId() : null;
-        return new FamilyDto(family.getId(), family.getName(), family.getInviteCode(), ownerId, members);
+        return new FamilyDto(family.getId(), family.getName(), family.getInviteCode(), ownerId,
+                family.getMonthlyBudget(), members);
     }
 
     private String newInviteCode() {

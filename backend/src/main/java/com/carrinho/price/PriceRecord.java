@@ -52,6 +52,13 @@ public class PriceRecord {
     @Column(length = 10)
     private String unit;
 
+    /** Embalagem (ex.: 500 g), para o preço por kg/L. Opcional. */
+    @Column(precision = 10, scale = 3)
+    private BigDecimal packSize;
+
+    @Column(length = 4)
+    private String packUnit;
+
     @Column(nullable = false)
     private Instant recordedAt = Instant.now();
 
@@ -59,20 +66,24 @@ public class PriceRecord {
     }
 
     public PriceRecord(Family family, String productKey, String productName, Store store,
-                       BigDecimal unitPrice, String unit) {
+                       BigDecimal unitPrice, String unit, BigDecimal packSize, String packUnit) {
         this.family = family;
         this.productKey = productKey;
         this.productName = productName;
         this.store = store;
         this.unitPrice = unitPrice;
         this.unit = unit;
+        this.packSize = packSize;
+        this.packUnit = packSize != null ? packUnit : null;
     }
 
     /** Atualiza este registo com um preço novo (ex.: corrigir um engano no mesmo dia). */
-    public void update(String productName, BigDecimal unitPrice, String unit) {
+    public void update(String productName, BigDecimal unitPrice, String unit, BigDecimal packSize, String packUnit) {
         this.productName = productName;
         this.unitPrice = unitPrice;
         this.unit = unit;
+        this.packSize = packSize;
+        this.packUnit = packSize != null ? packUnit : null;
         this.recordedAt = Instant.now();
     }
 
@@ -83,5 +94,7 @@ public class PriceRecord {
     public Store getStore() { return store; }
     public BigDecimal getUnitPrice() { return unitPrice; }
     public String getUnit() { return unit; }
+    public BigDecimal getPackSize() { return packSize; }
+    public String getPackUnit() { return packUnit; }
     public Instant getRecordedAt() { return recordedAt; }
 }

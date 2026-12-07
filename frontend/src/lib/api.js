@@ -3,6 +3,8 @@
  * O Next encaminha /api/* para o backend Java (ver next.config.mjs).
  */
 
+import { connection } from "./connection";
+
 const TOKEN_KEY = "carrinho.token";
 export const LOGOUT_EVENT = "carrinho:logout";
 
@@ -11,6 +13,17 @@ export class ApiError extends Error {
     super(message);
     this.status = status;
   }
+}
+
+/** Servidor ainda não está pronto (o alojamento grátis a acordar): a Vercel responde 502/503/504. */
+const WAKING_STATUS = new Set([502, 503, 504]);
+
+/**
+ * Erros que se resolvem a tentar mais tarde: sem rede (status 0) ou servidor a acordar.
+ * As alterações nesta situação ficam guardadas na fila (lib/outbox.js) em vez de falharem.
+ */
+export function isRetryable(error) {
+  return error?.status === 0 || WAKING_STATUS.has(error?.status);
 }
 
 export function getToken() {
@@ -37,6 +50,7 @@ export async function api(path, { method = "GET", body } = {}) {
   if (body !== undefined) headers["Content-Type"] = "application/json";
 
   let response;
+  const finished = connection.requestStarted();
   try {
     response = await fetch(path, {
       method,
@@ -44,8 +58,10 @@ export async function api(path, { method = "GET", body } = {}) {
       body: body !== undefined ? JSON.stringify(body) : undefined,
     });
   } catch {
+    finished("offline");
     throw new ApiError(0, "Sem ligação ao servidor. Tente novamente.");
   }
+  finished(WAKING_STATUS.has(response.status) ? "waking" : "ok");
 
   if (response.status === 401 && token) {
     setToken(null);

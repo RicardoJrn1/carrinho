@@ -4,6 +4,8 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 
+import jakarta.validation.constraints.NotNull;
+
 public final class TripDtos {
 
     private TripDtos() {
@@ -37,10 +39,24 @@ public final class TripDtos {
             Instant lastTripAt) {
     }
 
+    /** Desfazer uma compra: os itens voltam (riscados) para esta lista. */
+    public record UndoCheckoutRequest(@NotNull Long listId) {
+    }
+
+    /** Total gasto num mês (month = "2026-12"). */
+    public record MonthDto(String month, BigDecimal total, int trips) {
+    }
+
+    /**
+     * monthlyBudget: orçamento mensal da casa (null se não definido).
+     * months: últimos 6 meses, do mais antigo para o atual (inclui meses sem compras, a 0).
+     */
     public record StatsDto(
             BigDecimal spentThisMonth,
             BigDecimal spentLastMonth,
             int tripsThisMonth,
+            BigDecimal monthlyBudget,
+            List<MonthDto> months,
             List<StoreStatsDto> stores) {
     }
 }

@@ -129,6 +129,7 @@ Todas as rotas (exceto `/api/auth/*`) exigem `Authorization: Bearer <token>`.
 | GET | `/api/me` | Utilizador atual |
 | GET/POST | `/api/families/me`, `/api/families`, `/api/families/join`, `/api/families/leave` | Família (entrar com código = pedido pendente) |
 | PATCH | `/api/families/me` | Só o responsável: mudar o nome da casa |
+| PUT | `/api/families/me/budget` | Qualquer membro: orçamento mensal (`{ monthlyBudget }`; `null`/0 tira) |
 | POST/DELETE | `/api/families/members/{id}/approve`, `/api/families/members/{id}` | Só o responsável: aprovar / recusar ou remover membro |
 | GET/POST | `/api/stores` | Mercados visíveis / criar mercado da família |
 | GET/POST | `/api/lists` | Listas da família / criar |
@@ -136,8 +137,9 @@ Todas as rotas (exceto `/api/auth/*`) exigem `Authorization: Bearer <token>`.
 | POST | `/api/lists/{id}/items` | Adicionar item |
 | PATCH/DELETE | `/api/items/{id}` | Editar (riscar, preço, quantidade, mudar de mercado) / remover |
 | POST | `/api/lists/{id}/checkout` | Finalizar compra num mercado (`{ storeId }`) |
+| POST | `/api/trips/{id}/undo` | Desfazer uma compra: os itens voltam riscados à lista (`{ listId }`) |
 | GET | `/api/trips`, `/api/trips/{id}` | Histórico de compras |
-| GET | `/api/stats` | Gastos do mês e por mercado, previsão da próxima ida |
+| GET | `/api/stats` | Gastos do mês, últimos 6 meses (`months`), orçamento, por mercado e previsão da próxima ida |
 | GET | `/api/prices?q=` | Último preço de cada produto em cada mercado |
 | GET | `/api/items/open` | Resumo dos itens em todas as listas da família (aviso de item noutro mercado) |
 | POST | `/api/lists/{id}/save` | Guarda a lista como "lista base" do seu mercado (substitui a anterior) |
@@ -181,6 +183,47 @@ Código: `PriceService.remember` / `lastAt` (backend) e `ItemSheet.js` (aviso).
 
 Segure o item (cerca de meio segundo) e aparece a lixeira; toque nela para apagar, ou fora do item para cancelar. Também se pode apagar nos detalhes do item.
 
+O aviso de "apagado" tem um botão **Desfazer**, que volta a pôr o item igual. "Compra guardada" também tem **Desfazer**: os itens voltam riscados à lista e a compra sai do histórico.
+
+### Secções da loja
+
+Os itens aparecem arrumados pela ordem em que se percorre um supermercado: frutas e legumes, padaria, talho e peixe, lacticínios, mercearia, bebidas, limpeza, higiene e congelados (no fim, para não aquecerem). Os riscados ficam em "No carrinho".
+- A secção vem do nome do item, usando o catálogo dos essenciais: o nome exato, a primeira palavra ("Iogurte de morango" vai para os lacticínios) ou um sinónimo ("Coca-Cola" vai para as bebidas). O que não se reconhece vai para "Outros".
+- Liga-se e desliga-se em ⋯ → **Agrupar por secção da loja**. É uma preferência de cada telemóvel.
+- Código: `sectionOf()` em `lib/catalog.js`.
+
+### Partilhar a lista
+
+Em ⋯ → **Partilhar (WhatsApp…)**: no telemóvel abre o menu de partilha do sistema; no computador abre o WhatsApp Web. O botão ao lado copia o texto.
+- O texto vem por secção, com os riscados em ~riscado~ (formatação do WhatsApp) e o total previsto.
+- Código: `lib/shareList.js`.
+
+### Preço por kg ou litro
+
+Nos detalhes do item, quando se vende à unidade, há um campo opcional **Tamanho da embalagem** (g, kg, ml, L), e a app mostra o preço por kg ou L. A embalagem também fica guardada com o preço do mercado.
+- O aviso "Há mais barato" e a página Preços comparam por kg/L quando as embalagens são diferentes. Ex.: 1 kg a 1,29 € é mais barato do que 500 g a 0,79 € (1,58 €/kg).
+- Código: `lib/unitPrice.js` (frontend) = `price/PackSize.java` (backend).
+
+### Orçamento mensal
+
+Em Gastos → **Definir orçamento mensal**. Vale para toda a família.
+- **Medidor:** mostra a percentagem gasta e quanto falta. Fica verde, depois "atenção" a partir dos 80%, e vermelho quando passa.
+- **Aviso na página das listas:** aparece a partir dos 80%.
+- **Ao finalizar uma compra:** mostra como fica o mês depois dela.
+- **Gráfico dos últimos 6 meses:** tem a linha do orçamento; toque numa coluna para ver o valor.
+
+### Modo sem rede
+
+Pensado para o supermercado, onde o sinal costuma ser fraco:
+- **Dados guardados no telemóvel** (`lib/swrCache.js`): a app abre logo com a última versão, sem rede ou enquanto o servidor grátis acorda, e atualiza quando ele responder.
+- **Fila de alterações** (`lib/outbox.js`): riscar, adicionar, editar e apagar funcionam sem rede. Ficam guardadas no telemóvel, mesmo que a app feche, e são enviadas por ordem quando a ligação volta. Itens criados sem rede ficam esbatidos até chegarem ao servidor.
+- **Service worker** (`public/sw.js`, só em produção): a app abre sem rede. As páginas das listas são guardadas ao abrir a página inicial.
+- **Aviso no topo** (`components/layout/ConnectionStatus.js`): "Sem rede", "A enviar N alterações…" ou "A ligar ao servidor…".
+- **Precisam de rede:** finalizar a compra, criar ou renomear listas e as opções da família. Sem rede aparece um aviso.
+- **Terminar sessão** apaga do telemóvel os dados guardados e as alterações por enviar.
+
+Ao mudar a lógica do `public/sw.js`, aumente `VERSION` nesse ficheiro.
+
 ### Responsável da família
 
 - Quem cria a família é o **responsável**. Famílias antigas recebem um automaticamente no arranque (`family/FamilyOwnerSync.java`: o membro mais antigo com conta).
@@ -200,9 +243,9 @@ Segure o item (cerca de meio segundo) e aparece a lixeira; toque nela para apaga
 
 ### Como funciona a "previsão"
 
-1. Na lista, anota o preço de um item (ex.: leite 0,89 €).
-2. Ao **finalizar a compra** num mercado, os itens riscados vão para o histórico e cada preço é guardado (`price_record`).
-3. Na próxima vez que adicionar "leite", o item aparece com **~0,89 €** (último preço nesse mercado, ou noutro se não houver).
+1. Na lista, anota o preço de um item (ex.: leite 0,89 €). O preço fica logo guardado para esse mercado (`price_record`).
+2. Na próxima vez que adicionar "leite" nesse mercado, o item já vem a 0,89 €. Noutro mercado sem preço, aparece **~0,89 €** (estimativa).
+3. O "Previsto" da lista só leva "~" quando inclui estimativas.
 4. Cada mercado mostra **"costuma gastar X"** = média das últimas 3 compras lá.
 
 ---
@@ -212,4 +255,3 @@ Segure o item (cerca de meio segundo) e aparece a lixeira; toque nela para apaga
 - **Open Food Facts** (API gratuita): ler o código de barras com a câmara e preencher o nome do produto.
 - **Tempo real com WebSocket/SSE** em vez de atualizar a cada 5 s.
 - **Migrações com Flyway** antes de ir para produção (hoje o Hibernate cria as tabelas com `ddl-auto: update`).
-- Categorias (frutas, limpeza…) para ordenar os itens pela disposição do mercado.

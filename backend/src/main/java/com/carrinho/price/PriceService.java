@@ -44,7 +44,8 @@ public class PriceService {
      * Sem mercado não guarda — o preço é sempre de um mercado.
      */
     @Transactional
-    public void remember(Family family, String productName, Store store, BigDecimal unitPrice, String unit) {
+    public void remember(Family family, String productName, Store store, BigDecimal unitPrice, String unit,
+                         BigDecimal packSize, String packUnit) {
         if (store == null || unitPrice == null) {
             return;
         }
@@ -56,14 +57,15 @@ public class PriceService {
                 .findFirstByFamilyIdAndProductKeyAndStoreIdOrderByRecordedAtDesc(family.getId(), key, store.getId());
         if (last.isPresent()) {
             PriceRecord r = last.get();
-            boolean same = sameUnit(r.getUnit(), unit) && r.getUnitPrice().compareTo(unitPrice) == 0;
+            boolean same = sameUnit(r.getUnit(), unit) && r.getUnitPrice().compareTo(unitPrice) == 0
+                    && PackSize.same(r.getPackSize(), r.getPackUnit(), packSize, packUnit);
             boolean recent = r.getRecordedAt().isAfter(Instant.now().minus(SAME_VISIT));
             if (same || recent) {
-                r.update(productName, unitPrice, unit);
+                r.update(productName, unitPrice, unit, packSize, packUnit);
                 return;
             }
         }
-        records.save(new PriceRecord(family, key, productName, store, unitPrice, unit));
+        records.save(new PriceRecord(family, key, productName, store, unitPrice, unit, packSize, packUnit));
     }
 
     /** Último preço guardado de um produto num mercado. */
@@ -117,13 +119,22 @@ public class PriceService {
         Map<Long, StorePriceDto> perStore = new LinkedHashMap<>();
         for (PriceRecord r : latestFirst) {
             Long storeId = r.getStore() != null ? r.getStore().getId() : null;
-            perStore.putIfAbsent(storeId,
-                    new StorePriceDto(storeId, r.getUnitPrice(), r.getUnit(), r.getRecordedAt()));
+            BigDecimal perBase = PackSize.pricePerBase(r.getUnitPrice(), r.getUnit(), r.getPackSize(), r.getPackUnit());
+            perStore.putIfAbsent(storeId, new StorePriceDto(storeId, r.getUnitPrice(), r.getUnit(), r.getPackSize(),
+                    r.getPackUnit(), perBase, perBase != null ? PackSize.baseUnit(r.getUnit(), r.getPackUnit()) : null,
+                    r.getRecordedAt()));
         }
         List<StorePriceDto> prices = new ArrayList<>(perStore.values());
-        Long cheapest = prices.size() < 2 ? null : prices.stream()
-                .filter(p -> p.storeId() != null)
-                .min(Comparator.comparing(StorePriceDto::unitPrice))
+        List<StorePriceDto> withStore = prices.stream().filter(p -> p.storeId() != null).toList();
+        // Se todos têm preço por kg/L (na mesma medida), compara por aí: embalagens de tamanhos diferentes.
+        boolean byBase = withStore.size() > 1
+                && withStore.stream().allMatch(p -> p.pricePerBase() != null)
+                && withStore.stream().map(StorePriceDto::baseUnit).distinct().count() == 1;
+        Comparator<StorePriceDto> order = byBase
+                ? Comparator.comparing(StorePriceDto::pricePerBase)
+                : Comparator.comparing(StorePriceDto::unitPrice);
+        Long cheapest = prices.size() < 2 ? null : withStore.stream()
+                .min(order)
                 .map(StorePriceDto::storeId)
                 .orElse(null);
         return new ProductPricesDto(newest.getProductKey(), newest.getProductName(), prices, cheapest,
