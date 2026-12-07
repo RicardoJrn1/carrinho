@@ -49,7 +49,7 @@ export default function PricesPage() {
           text={
             query
               ? "Ainda não compraram este produto."
-              : "Anote o preço dos itens na lista e finalize a compra: os preços ficam aqui para comparar entre mercados."
+              : "Anote o preço dos itens na lista: cada preço fica guardado por mercado e aparece aqui para comparar."
           }
         />
       ) : (

@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -97,7 +98,7 @@ public class ListService {
                 list.getCreatedAt());
     }
 
-    /** Copia os itens de uma lista base guardada para a lista nova (por marcar, sem preço). */
+    /** Copia os itens de uma lista base guardada para a lista nova (por marcar, com o último preço do mercado). */
     private int copySavedItems(ShoppingList list, Long savedListId) {
         SavedList saved = savedLists.findById(savedListId).orElseThrow(() -> ApiException.notFound("Lista guardada"));
         assertSameFamily(saved.getFamily());
@@ -113,6 +114,7 @@ public class ListService {
             Store store = list.getStore() != null ? list.getStore()
                     : (s.getStore() != null && s.getStore().isVisibleTo(familyId) ? s.getStore() : null);
             item.setStore(store);
+            applyLastPrice(item, familyId);
             item.setAddedBy(addedBy);
             items.save(item);
         }
@@ -170,7 +172,12 @@ public class ListService {
         } else {
             item.setStore(request.storeId() != null ? requireStore(request.storeId()) : null);
         }
-        item.setUnitPrice(request.unitPrice());
+        if (request.unitPrice() != null) {
+            item.setUnitPrice(request.unitPrice());
+            priceService.remember(list.getFamily(), item.getName(), item.getStore(), item.getUnitPrice(), item.getUnit());
+        } else {
+            applyLastPrice(item, list.getFamily().getId()); // ex.: arroz no Pingo Doce → 0,89 € da última vez
+        }
         item.setAddedBy(currentUser.get());
         items.save(item);
         return toDto(item);
@@ -194,15 +201,23 @@ public class ListService {
             throw ApiException.badRequest("Esta lista é só do " + listStore.getName()
                     + ". Para escolher outro mercado, mude o ícone da lista para «Sem preferência».");
         }
+        Long storeBefore = item.getStore() != null ? item.getStore().getId() : null;
         if (Boolean.TRUE.equals(request.clearStore())) {
             item.setStore(null);
         } else if (request.storeId() != null) {
             item.setStore(requireStore(request.storeId()));
         }
+        boolean storeChanged = !Objects.equals(storeBefore, item.getStore() != null ? item.getStore().getId() : null);
         if (Boolean.TRUE.equals(request.clearPrice())) {
             item.setUnitPrice(null);
         } else if (request.unitPrice() != null) {
             item.setUnitPrice(request.unitPrice());
+            priceService.remember(item.getList().getFamily(), item.getName(), item.getStore(),
+                    item.getUnitPrice(), item.getUnit());
+        } else if (storeChanged) {
+            // Mudou de mercado sem dizer o preço: passa a valer o último preço do mercado novo (se houver).
+            item.setUnitPrice(null);
+            applyLastPrice(item, item.getList().getFamily().getId());
         }
         if (request.checked() != null) {
             item.setChecked(request.checked());
@@ -251,6 +266,24 @@ public class ListService {
         if (!owner.getId().equals(currentUser.familyId())) {
             throw ApiException.forbidden();
         }
+    }
+
+    /**
+     * Item sem preço: usa o último preço guardado deste produto no mercado do item.
+     * Se o item ainda não tem unidade, adota a do preço guardado (ex.: bananas ao kg).
+     */
+    private void applyLastPrice(ListItem item, Long familyId) {
+        if (item.getUnitPrice() != null || item.getStore() == null) {
+            return;
+        }
+        priceService.lastAt(familyId, item.getName(), item.getStore().getId()).ifPresent(last -> {
+            if (item.getUnit() == null) {
+                item.setUnit(last.getUnit());
+            }
+            if (PriceService.sameUnit(item.getUnit(), last.getUnit())) {
+                item.setUnitPrice(last.getUnitPrice());
+            }
+        });
     }
 
     private ItemDto toDto(ListItem item) {

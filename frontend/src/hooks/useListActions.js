@@ -40,6 +40,8 @@ export function useListActions(listId, mutate) {
           { optimisticData: optimistic, rollbackOnError: true, populateCache: false, revalidate: true },
         );
         globalMutate(OPEN_ITEMS_KEY); // o aviso de "já está noutro mercado" usa este resumo
+        // Os preços anotados ficam guardados no servidor: atualiza as comparações de preço.
+        globalMutate((key) => typeof key === "string" && key.startsWith("/api/prices"));
         return true;
       } catch (e) {
         toast(e.message || errorMessage, "error");

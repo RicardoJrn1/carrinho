@@ -85,10 +85,10 @@ class ShoppingFlowIntegrationTest {
         JsonNode list = call(auth(get("/api/lists/" + listId), ana), null, 200);
         assert list.get("items").size() == 1; // sobra o pão
 
-        // Próxima vez: o leite vem com preço estimado do histórico
+        // Próxima vez: o leite vem já com o último preço do Pingo Doce
         JsonNode leite2 = call(auth(post("/api/lists/" + listId + "/items"), ana),
                 "{\"name\":\"leite\",\"storeId\":" + pingoDoce + "}", 201);
-        assert leite2.get("estimatedUnitPrice").decimalValue().compareTo(new java.math.BigDecimal("0.89")) == 0;
+        assert leite2.get("unitPrice").decimalValue().compareTo(new java.math.BigDecimal("0.89")) == 0;
 
         JsonNode stats = call(auth(get("/api/stats"), ana), null, 200);
         assert stats.get("stores").get(0).get("storeId").asLong() == pingoDoce;
@@ -290,7 +290,8 @@ class ShoppingFlowIntegrationTest {
         JsonNode all = call(auth(get("/api/saved-lists"), helena), null, 200);
         assert all.size() == 1 && all.get(0).get("itemCount").asInt() == 3;
 
-        // Nova lista do Pingo Doce a partir da lista base: 3 itens por marcar, sem preço, no Pingo Doce
+        // Nova lista do Pingo Doce a partir da lista base: 3 itens por marcar, no Pingo Doce,
+        // com o último preço guardado (só o arroz tinha preço)
         JsonNode nova = call(auth(post("/api/lists"), helena),
                 "{\"name\":\"Pingo Doce 2\",\"storeId\":" + pingoDoce + ",\"savedListId\":" + savedId + "}", 201);
         assert nova.get("itemCount").asInt() == 3;
@@ -298,8 +299,12 @@ class ShoppingFlowIntegrationTest {
         assert items.size() == 3;
         for (JsonNode i : items) {
             assert !i.get("checked").asBoolean();
-            assert !i.has("unitPrice");
             assert i.get("storeId").asLong() == pingoDoce;
+            if (i.get("name").asText().equals("Arroz")) {
+                assert i.get("unitPrice").decimalValue().compareTo(new java.math.BigDecimal("1.5")) == 0;
+            } else {
+                assert !i.has("unitPrice");
+            }
         }
 
         // "Sem preferência": cada item mantém o seu mercado
@@ -421,6 +426,60 @@ class ShoppingFlowIntegrationTest {
         mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"username\":\"BIA\",\"password\":\"segredo123\"}"))
                 .andExpect(status().isOk());
+    }
+
+    /** O preço anotado num item fica a ser o preço do produto nesse mercado, até ser mudado. */
+    @Test
+    void itemPriceIsRememberedPerStore() throws Exception {
+        String rita = register("rita");
+        call(auth(post("/api/families"), rita), "{\"name\":\"Casa Rita\"}", 200);
+        JsonNode stores = call(auth(get("/api/stores"), rita), null, 200);
+        long pingoDoce = findStore(stores, "Pingo Doce");
+        long continente = findStore(stores, "Continente");
+        var p = (java.util.function.Function<JsonNode, java.math.BigDecimal>) n ->
+                n.hasNonNull("unitPrice") ? n.get("unitPrice").decimalValue() : null;
+
+        // Anota o preço do arroz no Pingo Doce (sem finalizar a compra)
+        long l1 = call(auth(post("/api/lists"), rita), "{\"name\":\"PD\",\"storeId\":" + pingoDoce + "}", 201)
+                .get("id").asLong();
+        long arroz = call(auth(post("/api/lists/" + l1 + "/items"), rita), "{\"name\":\"Arroz agulha\"}", 201)
+                .get("id").asLong();
+        call(auth(patch("/api/items/" + arroz), rita), "{\"unitPrice\":0.89}", 200);
+
+        // Numa lista nova do Pingo Doce, o arroz já vem a 0,89 €
+        long l2 = call(auth(post("/api/lists"), rita), "{\"name\":\"PD 2\",\"storeId\":" + pingoDoce + "}", 201)
+                .get("id").asLong();
+        JsonNode again = call(auth(post("/api/lists/" + l2 + "/items"), rita), "{\"name\":\"arroz AGULHA\"}", 201);
+        assert p.apply(again).compareTo(new java.math.BigDecimal("0.89")) == 0;
+
+        // Corrigir o preço no mesmo dia substitui (não cria histórico a mais)
+        call(auth(patch("/api/items/" + again.get("id").asLong()), rita), "{\"unitPrice\":0.95}", 200);
+        JsonNode third = call(auth(post("/api/lists/" + l2 + "/items"), rita), "{\"name\":\"Arroz agulha\"}", 201);
+        assert p.apply(third).compareTo(new java.math.BigDecimal("0.95")) == 0;
+
+        // Noutro mercado não há preço ainda: só a estimativa (do Pingo Doce)
+        long semana = call(auth(post("/api/lists"), rita), "{\"name\":\"Semana\"}", 201).get("id").asLong();
+        JsonNode noConti = call(auth(post("/api/lists/" + semana + "/items"), rita),
+                "{\"name\":\"Arroz agulha\",\"storeId\":" + continente + "}", 201);
+        assert p.apply(noConti) == null;
+        assert noConti.get("estimatedUnitPrice").decimalValue().compareTo(new java.math.BigDecimal("0.95")) == 0;
+
+        // Preço no Continente → a comparação mostra os dois mercados
+        call(auth(patch("/api/items/" + noConti.get("id").asLong()), rita), "{\"unitPrice\":1.09}", 200);
+        JsonNode prices = call(auth(get("/api/prices").param("q", "arroz agulha"), rita), null, 200);
+        assert prices.get(0).get("prices").size() == 2;
+        assert prices.get(0).get("cheapestStoreId").asLong() == pingoDoce;
+
+        // Mudar o item para o Pingo Doce → passa a ter o preço do Pingo Doce
+        JsonNode moved = call(auth(patch("/api/items/" + noConti.get("id").asLong()), rita),
+                "{\"storeId\":" + pingoDoce + "}", 200);
+        assert p.apply(moved).compareTo(new java.math.BigDecimal("0.95")) == 0;
+
+        // Preço ao kg: o item novo vem com a unidade e o preço
+        call(auth(post("/api/lists/" + l1 + "/items"), rita), "{\"name\":\"Bananas\",\"unit\":\"kg\",\"unitPrice\":1.29}", 201);
+        JsonNode bananas = call(auth(post("/api/lists/" + l2 + "/items"), rita), "{\"name\":\"Bananas\"}", 201);
+        assert bananas.get("unit").asText().equals("kg");
+        assert p.apply(bananas).compareTo(new java.math.BigDecimal("1.29")) == 0;
     }
 
     // ---------- utilitários ----------

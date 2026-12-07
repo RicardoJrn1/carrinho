@@ -1,5 +1,8 @@
 package com.carrinho.price;
 
+import java.math.BigDecimal;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
@@ -14,6 +17,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.carrinho.common.TextUtils;
+import com.carrinho.family.Family;
+import com.carrinho.store.Store;
 import com.carrinho.price.PriceDtos.Estimate;
 import com.carrinho.price.PriceDtos.ProductPricesDto;
 import com.carrinho.price.PriceDtos.StorePriceDto;
@@ -25,6 +30,55 @@ public class PriceService {
 
     public PriceService(PriceRecordRepository records) {
         this.records = records;
+    }
+
+    /** Dentro deste tempo, um preço novo corrige o anterior em vez de criar outro registo. */
+    private static final Duration SAME_VISIT = Duration.ofHours(12);
+
+    /**
+     * Guarda o preço de um produto num mercado: passa a ser "o preço dele" nesse mercado
+     * até ser alterado. Chamado quando se anota um preço num item e ao finalizar a compra.
+     *  - mesmo preço que o último: só atualiza a data;
+     *  - preço diferente no mesmo dia (ex.: corrigir um engano): substitui o último;
+     *  - preço diferente noutro dia: cria um registo novo (fica o histórico).
+     * Sem mercado não guarda — o preço é sempre de um mercado.
+     */
+    @Transactional
+    public void remember(Family family, String productName, Store store, BigDecimal unitPrice, String unit) {
+        if (store == null || unitPrice == null) {
+            return;
+        }
+        String key = TextUtils.normalize(productName);
+        if (key.isEmpty()) {
+            return;
+        }
+        Optional<PriceRecord> last = records
+                .findFirstByFamilyIdAndProductKeyAndStoreIdOrderByRecordedAtDesc(family.getId(), key, store.getId());
+        if (last.isPresent()) {
+            PriceRecord r = last.get();
+            boolean same = sameUnit(r.getUnit(), unit) && r.getUnitPrice().compareTo(unitPrice) == 0;
+            boolean recent = r.getRecordedAt().isAfter(Instant.now().minus(SAME_VISIT));
+            if (same || recent) {
+                r.update(productName, unitPrice, unit);
+                return;
+            }
+        }
+        records.save(new PriceRecord(family, key, productName, store, unitPrice, unit));
+    }
+
+    /** Último preço guardado de um produto num mercado. */
+    @Transactional(readOnly = true)
+    public Optional<PriceRecord> lastAt(Long familyId, String productName, Long storeId) {
+        if (storeId == null) {
+            return Optional.empty();
+        }
+        return records.findFirstByFamilyIdAndProductKeyAndStoreIdOrderByRecordedAtDesc(
+                familyId, TextUtils.normalize(productName), storeId);
+    }
+
+    /** "un" e sem unidade são a mesma coisa. */
+    public static boolean sameUnit(String a, String b) {
+        return Objects.equals(a == null ? "un" : a, b == null ? "un" : b);
     }
 
     /**

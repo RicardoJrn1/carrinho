@@ -68,6 +68,14 @@ public class PriceRecord {
         this.unit = unit;
     }
 
+    /** Atualiza este registo com um preço novo (ex.: corrigir um engano no mesmo dia). */
+    public void update(String productName, BigDecimal unitPrice, String unit) {
+        this.productName = productName;
+        this.unitPrice = unitPrice;
+        this.unit = unit;
+        this.recordedAt = Instant.now();
+    }
+
     public Long getId() { return id; }
     public Family getFamily() { return family; }
     public String getProductKey() { return productKey; }

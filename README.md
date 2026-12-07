@@ -165,7 +165,21 @@ Para acrescentar ou mudar itens, edite `frontend/src/lib/catalog.js`. Os sinóni
 
 ### Lista base
 
-No menu ⋯ de uma lista: **Guardar como lista base**. Fica uma por mercado (e uma para "sem preferência"); guardar de novo substitui. Ao criar uma lista nova desse mercado, a app pergunta **"Usar a última lista guardada?"** e copia os itens (por marcar, sem preço).
+No menu ⋯ de uma lista: **Guardar como lista base**. Fica uma por mercado (e uma para "sem preferência"); guardar de novo substitui. Ao criar uma lista nova desse mercado, a app pergunta **"Usar a última lista guardada?"** e copia os itens (por marcar, com o último preço de cada um nesse mercado).
+
+### Preços lembrados por mercado
+
+O preço escrito num item fica guardado como **o preço desse produto nesse mercado** até ser mudado. Não é preciso finalizar a compra.
+- Ao adicionar o produto nesse mercado (à mão, pelos essenciais ou pela lista base), o item já vem com esse preço. Se o preço era ao kg, a unidade também vem.
+- Ao mudar um item de mercado, passa a ter o último preço do mercado novo; se não houver, mostra a estimativa "~".
+- Corrigir o preço no mesmo dia substitui o anterior. Num outro dia, cria um registo novo, e o histórico fica na página Preços.
+- Ao guardar um preço, se outro mercado foi mais barato da última vez, aparece o aviso **"Há mais barato"**, com a opção **Guardar mesmo assim**.
+
+Código: `PriceService.remember` / `lastAt` (backend) e `ItemSheet.js` (aviso).
+
+### Apagar um item
+
+Segure o item (cerca de meio segundo) e aparece a lixeira; toque nela para apagar, ou fora do item para cancelar. Também se pode apagar nos detalhes do item.
 
 ### Responsável da família
 

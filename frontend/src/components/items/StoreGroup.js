@@ -8,7 +8,7 @@ import StoreBadge from "@/components/stores/StoreBadge";
 import ItemRow from "./ItemRow";
 
 /** Bloco de itens de um mercado: cabeçalho com subtotal + itens (riscados vão para o fim). */
-export default function StoreGroup({ store, items, showHeader = true, showStoreOnItems = false, storesById, onToggle, onOpen, onCheckout }) {
+export default function StoreGroup({ store, items, showHeader = true, showStoreOnItems = false, storesById, onToggle, onOpen, onDelete, onCheckout }) {
   const totals = computeTotals(items);
   const sorted = [...items].sort((a, b) => Number(a.checked) - Number(b.checked));
 
@@ -52,6 +52,7 @@ export default function StoreGroup({ store, items, showHeader = true, showStoreO
               showStore={showStoreOnItems}
               onToggle={onToggle}
               onOpen={onOpen}
+              onDelete={onDelete}
             />
           ))}
         </AnimatePresence>

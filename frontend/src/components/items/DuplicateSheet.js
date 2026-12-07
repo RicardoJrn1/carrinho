@@ -94,7 +94,7 @@ export default function DuplicateSheet({ duplicate: open, stores, onConfirm, onM
 }
 
 /**
- * Último preço pago em cada mercado envolvido (histórico de compras finalizadas)
+ * Último preço anotado em cada mercado envolvido (guardado ao escrever o preço num item)
  * e quanto se poupa no mais barato. Não aparece se ainda não houver preços.
  */
 function PriceComparison({ name, storeIds, stores }) {
@@ -117,7 +117,7 @@ function PriceComparison({ name, storeIds, stores }) {
 
   return (
     <section className="rounded-control border border-line bg-surface p-3">
-      <p className="mb-2 text-xs font-strong tracking-wide text-fg-3 uppercase">Última compra</p>
+      <p className="mb-2 text-xs font-strong tracking-wide text-fg-3 uppercase">Último preço</p>
       <ul className="space-y-1.5">
         {rows.map(({ store, price }) => {
           const best = price && priced.length > 1 && store.id === cheapest.store.id && diff > 0;

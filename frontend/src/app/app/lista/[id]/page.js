@@ -184,6 +184,11 @@ export default function ListPage() {
   // Mercado onde os novos itens entram (o da lista, ou o escolhido no logótipo da barra).
   const targetStoreId = isStoreList ? list.storeId : addStoreId;
 
+  /** Apagar ao segurar o item (a lixeira aparece na própria linha). */
+  const deleteItem = async (item) => {
+    if (await actions.remove(item)) toast(`«${item.name}» apagado`);
+  };
+
   const checkoutGroup = groups.find((g) => g.key === checkoutKey);
   const checkoutItems = checkoutGroup?.items.filter((i) => i.checked) || [];
 
@@ -300,10 +305,12 @@ export default function ListPage() {
                 showHeader={!activeGroup}
                 onToggle={actions.toggle}
                 onOpen={setEditing}
+                onDelete={deleteItem}
                 onCheckout={() => setCheckoutKey(g.key)}
               />
             ))}
           </AnimatePresence>
+          <p className="text-center text-xs text-fg-3">Dica: segure um item para o apagar.</p>
         </motion.div>
       )}
 

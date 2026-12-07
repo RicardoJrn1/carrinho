@@ -1,27 +1,91 @@
 "use client";
 
-import { motion } from "framer-motion";
-import { Check, Plus } from "lucide-react";
+import { AnimatePresence, motion } from "framer-motion";
+import { Check, Plus, Trash2 } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { formatEuro, formatQuantity } from "@/lib/format";
 import StoreBadge from "@/components/stores/StoreBadge";
 
+/** Tempo a segurar o dedo num item para aparecer a lixeira. */
+const LONG_PRESS_MS = 450;
+/** Se o dedo se mexer mais do que isto, é um deslizar (scroll), não um "segurar". */
+const MOVE_TOLERANCE_PX = 10;
+
 /**
  * Linha de um item da lista.
- * Tocar no círculo risca/desrisca; tocar no resto abre os detalhes (preço, mercado, quantidade).
+ *  - tocar no círculo risca/desrisca;
+ *  - tocar no resto abre os detalhes (preço, mercado, quantidade);
+ *  - segurar o item mostra a lixeira; tocar nela apaga (tocar fora cancela).
  */
-export default function ItemRow({ item, store, showStore, onToggle, onOpen }) {
+export default function ItemRow({ item, store, showStore, onToggle, onOpen, onDelete }) {
   const qty = Number(item.quantity) || 1;
   const showQty = qty !== 1 || item.unit;
 
+  const [deleting, setDeleting] = useState(false);
+  const rowRef = useRef(null);
+  const timer = useRef(null);
+  const startPoint = useRef(null);
+  const longPressed = useRef(false); // o "segurar" não pode terminar num toque normal
+
+  const cancelPress = () => {
+    clearTimeout(timer.current);
+    startPoint.current = null;
+  };
+  const pressStart = (e) => {
+    if (item.pending || !onDelete || (e.pointerType === "mouse" && e.button !== 0)) return;
+    longPressed.current = false;
+    startPoint.current = { x: e.clientX, y: e.clientY };
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => {
+      longPressed.current = true;
+      setDeleting(true);
+      navigator.vibrate?.(15);
+    }, LONG_PRESS_MS);
+  };
+  const pressMove = (e) => {
+    const p = startPoint.current;
+    if (p && Math.hypot(e.clientX - p.x, e.clientY - p.y) > MOVE_TOLERANCE_PX) cancelPress();
+  };
+  useEffect(() => () => clearTimeout(timer.current), []);
+
+  // Com a lixeira à mostra: tocar fora do item (ou esperar uns segundos) volta ao normal.
+  useEffect(() => {
+    if (!deleting) return;
+    const onDown = (e) => {
+      if (!rowRef.current?.contains(e.target)) setDeleting(false);
+    };
+    document.addEventListener("pointerdown", onDown);
+    const t = setTimeout(() => setDeleting(false), 5000);
+    return () => {
+      document.removeEventListener("pointerdown", onDown);
+      clearTimeout(t);
+    };
+  }, [deleting]);
+
   return (
     <motion.li
+      ref={rowRef}
       layout
       initial={{ opacity: 0, y: 10, scale: 0.98 }}
-      animate={{ opacity: item.pending ? 0.6 : 1, y: 0, scale: 1 }}
+      animate={{ opacity: item.pending ? 0.6 : 1, y: 0, scale: deleting ? 0.985 : 1 }}
       exit={{ opacity: 0, x: -40, transition: { duration: 0.2 } }}
       transition={{ type: "spring", stiffness: 420, damping: 34 }}
-      className={`flex items-center gap-3 rounded-control px-3 py-2.5 transition-colors
-        ${item.checked ? "bg-subtle/60" : "bg-surface shadow-soft ring-1 ring-line/70"}`}
+      onPointerDown={pressStart}
+      onPointerMove={pressMove}
+      onPointerUp={cancelPress}
+      onPointerLeave={cancelPress}
+      onPointerCancel={cancelPress}
+      onContextMenu={(e) => e.preventDefault()}
+      onClickCapture={(e) => {
+        // O toque que terminou o "segurar" não risca nem abre o item.
+        if (longPressed.current) {
+          longPressed.current = false;
+          e.stopPropagation();
+          e.preventDefault();
+        }
+      }}
+      className={`flex select-none items-center gap-3 rounded-control px-3 py-2.5 transition-colors [-webkit-touch-callout:none]
+        ${deleting ? "bg-danger-soft ring-1 ring-danger/40" : item.checked ? "bg-subtle/60" : "bg-surface shadow-soft ring-1 ring-line/70"}`}
     >
       <motion.button
         type="button"
@@ -42,7 +106,7 @@ export default function ItemRow({ item, store, showStore, onToggle, onOpen }) {
 
       <button
         type="button"
-        onClick={() => onOpen(item)}
+        onClick={() => (deleting ? setDeleting(false) : onOpen(item))}
         disabled={item.pending}
         className="flex min-w-0 flex-1 items-center gap-3 text-left"
       >
@@ -75,8 +139,29 @@ export default function ItemRow({ item, store, showStore, onToggle, onOpen }) {
           </span>
         </span>
 
-        <PriceTag item={item} qty={qty} />
+        {!deleting && <PriceTag item={item} qty={qty} />}
       </button>
+
+      <AnimatePresence>
+        {deleting && (
+          <motion.button
+            type="button"
+            initial={{ opacity: 0, scale: 0.6 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.6 }}
+            transition={{ type: "spring", stiffness: 500, damping: 30 }}
+            onClick={() => {
+              setDeleting(false);
+              onDelete(item);
+            }}
+            className="flex h-10 shrink-0 items-center gap-1.5 rounded-control bg-danger px-3 text-sm font-strong text-white"
+            aria-label={`Apagar ${item.name}`}
+          >
+            <Trash2 className="h-4 w-4" />
+            Apagar
+          </motion.button>
+        )}
+      </AnimatePresence>
     </motion.li>
   );
 }

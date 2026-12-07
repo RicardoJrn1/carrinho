@@ -16,12 +16,10 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.carrinho.common.ApiException;
 import com.carrinho.common.CurrentUser;
-import com.carrinho.common.TextUtils;
 import com.carrinho.list.ListItem;
 import com.carrinho.list.ListService;
 import com.carrinho.list.ShoppingList;
-import com.carrinho.price.PriceRecord;
-import com.carrinho.price.PriceRecordRepository;
+import com.carrinho.price.PriceService;
 import com.carrinho.store.Store;
 import com.carrinho.trip.TripDtos.StatsDto;
 import com.carrinho.trip.TripDtos.StoreStatsDto;
@@ -36,14 +34,14 @@ public class TripService {
     private static final int ESTIMATE_WINDOW = 3;
 
     private final TripRepository trips;
-    private final PriceRecordRepository priceRecords;
+    private final PriceService priceService;
     private final ListService listService;
     private final CurrentUser currentUser;
 
-    public TripService(TripRepository trips, PriceRecordRepository priceRecords, ListService listService,
+    public TripService(TripRepository trips, PriceService priceService, ListService listService,
                        CurrentUser currentUser) {
         this.trips = trips;
-        this.priceRecords = priceRecords;
+        this.priceService = priceService;
         this.listService = listService;
         this.currentUser = currentUser;
     }
@@ -70,19 +68,16 @@ public class TripService {
         trip.setUser(currentUser.get());
 
         BigDecimal total = BigDecimal.ZERO;
-        List<PriceRecord> newPrices = new ArrayList<>();
         for (ListItem item : bought) {
             BigDecimal line = item.lineTotal();
             trip.addItem(new TripItem(item.getName(), item.getQuantity(), item.getUnit(), item.getUnitPrice(), line));
             if (line != null) {
                 total = total.add(line);
-                newPrices.add(new PriceRecord(list.getFamily(), TextUtils.normalize(item.getName()), item.getName(),
-                        store, item.getUnitPrice(), item.getUnit()));
+                priceService.remember(list.getFamily(), item.getName(), store, item.getUnitPrice(), item.getUnit());
             }
         }
         trip.setTotal(total);
         trips.save(trip);
-        priceRecords.saveAll(newPrices);
         listService.deleteItems(bought);
         return toDetail(trip);
     }

@@ -2,6 +2,7 @@ package com.carrinho.price;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -24,4 +25,8 @@ public interface PriceRecordRepository extends JpaRepository<PriceRecord, Long> 
             order by p.recordedAt desc
             """)
     List<PriceRecord> findAllLatestFirst(@Param("familyId") Long familyId);
+
+    /** Último preço de um produto num mercado. */
+    Optional<PriceRecord> findFirstByFamilyIdAndProductKeyAndStoreIdOrderByRecordedAtDesc(
+            Long familyId, String productKey, Long storeId);
 }

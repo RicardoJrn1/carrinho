@@ -1,15 +1,19 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
-import { Minus, Plus, Trash2 } from "lucide-react";
+import { Minus, Plus, Tag, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import BottomSheet from "@/components/ui/BottomSheet";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
+import ThemedIcon from "@/components/ui/ThemedIcon";
 import StoreBadge from "@/components/stores/StoreBadge";
 import StorePicker from "@/components/stores/StorePicker";
 import MoneyInput, { toCents } from "@/components/ui/MoneyInput";
-import { formatEuro, formatQuantity, roundCents } from "@/lib/format";
+import { usePrices } from "@/hooks/useApi";
+import { formatEuro, formatQuantity, formatShortDate, roundCents } from "@/lib/format";
+import { findStore } from "@/lib/stores";
+import { normalizeName } from "@/lib/text";
 
 const UNITS = ["un", "kg", "g", "L", "emb"];
 
@@ -21,11 +25,16 @@ export default function ItemSheet({ item: openItem, stores, lockedStore, onClose
   // Mantém o último item aberto para o conteúdo não desaparecer durante a animação de fecho.
   const [item, setItem] = useState(null);
   const [form, setForm] = useState(null);
+  // Aviso "noutro mercado foi mais barato": { changes, cheaper: [{ store, price }] }
+  const [priceWarning, setPriceWarning] = useState(null);
+  // Últimos preços deste produto em cada mercado (para comparar ao guardar).
+  const { data: products } = usePrices(openItem ? openItem.name : null);
 
   useEffect(() => {
     if (openItem) {
       const item = openItem;
       setItem(item);
+      setPriceWarning(null);
       setForm({
         name: item.name,
         quantity: Number(item.quantity) || 1,
@@ -51,9 +60,68 @@ export default function ItemSheet({ item: openItem, stores, lockedStore, onClose
     if (form.unit !== (item.unit || "un")) changes.unit = form.unit;
     if (price !== (item.unitPrice != null ? Number(item.unitPrice) : null)) changes.unitPrice = price;
     if (form.storeId !== (item.storeId ?? null)) changes.storeId = form.storeId;
+
+    // Preço novo mais caro do que da última vez noutro mercado → avisa antes de guardar.
+    if (changes.unitPrice != null && form.storeId != null) {
+      const cheaper = cheaperElsewhere(products, item.name, form.storeId, price, form.unit, stores);
+      if (cheaper.length) {
+        setPriceWarning({ changes, cheaper });
+        return;
+      }
+    }
+    finish(changes);
+  };
+
+  const finish = (changes) => {
     if (Object.keys(changes).length) onSave(item, changes);
     onClose();
   };
+
+  if (priceWarning) {
+    const best = priceWarning.cheaper[0];
+    const here = findStore(stores, form.storeId);
+    const diff = roundCents(price - Number(best.price.unitPrice));
+    const pct = Math.round((diff / price) * 100);
+    const unit = form.unit !== "un" ? `/${form.unit}` : "";
+    return (
+      <BottomSheet open={open} onClose={onClose} title="Há mais barato">
+        <div className="space-y-4">
+          <div className="flex gap-3 rounded-card bg-highlight p-4">
+            <ThemedIcon emoji="🏷️" icon={Tag} emojiClassName="text-2xl" iconClassName="mt-0.5 h-5 w-5 shrink-0" />
+            <p className="text-fg-2">
+              Da última vez no <strong className="font-strong text-fg">{best.store.name}</strong> comprou{" "}
+              <strong className="font-strong text-fg">{item.name}</strong> a{" "}
+              <strong className="font-strong text-accent">
+                {formatEuro(best.price.unitPrice)}
+                {unit}
+              </strong>
+              {best.price.recordedAt && <> ({formatShortDate(best.price.recordedAt)})</>}. No {here.name} fica{" "}
+              <strong className="font-strong text-fg">
+                {formatEuro(diff)} mais caro
+              </strong>{" "}
+              ({pct}%).
+            </p>
+          </div>
+
+          <ul className="divide-y divide-line overflow-hidden rounded-control border border-line">
+            <PriceRow store={here} price={price} unit={unit} note="agora" />
+            {priceWarning.cheaper.map((c) => (
+              <PriceRow key={c.store.id} store={c.store} price={c.price.unitPrice} unit={unit} note="última vez" best={c === best} />
+            ))}
+          </ul>
+
+          <div className="space-y-2 pt-1">
+            <Button className="w-full" onClick={() => finish(priceWarning.changes)}>
+              Guardar mesmo assim
+            </Button>
+            <Button variant="ghost" className="w-full" onClick={() => setPriceWarning(null)}>
+              Voltar
+            </Button>
+          </div>
+        </div>
+      </BottomSheet>
+    );
+  }
 
   return (
     <BottomSheet open={open} onClose={onClose} title="Detalhes do item">
@@ -189,6 +257,37 @@ export default function ItemSheet({ item: openItem, stores, lockedStore, onClose
       )}
     </BottomSheet>
   );
+}
+
+function PriceRow({ store, price, unit, note, best }) {
+  return (
+    <li className="flex items-center gap-3 px-3 py-2.5">
+      <StoreBadge store={store} size={30} />
+      <div className="min-w-0 flex-1">
+        <p className="truncate font-strong">{store.name}</p>
+        <p className="text-xs text-fg-3">{note}</p>
+      </div>
+      {best && <span className="rounded-full bg-accent-soft px-2 py-0.5 text-[11px] font-strong text-accent">Mais barato</span>}
+      <span className="font-strong tabular-nums">
+        {formatEuro(price)}
+        {unit}
+      </span>
+    </li>
+  );
+}
+
+/**
+ * Mercados onde, da última vez, este produto ficou mais barato do que o preço escrito agora
+ * (mesma unidade). Do mais barato para o mais caro.
+ */
+function cheaperElsewhere(products, name, storeId, price, unit, stores) {
+  const product = products?.find((p) => p.key === normalizeName(name));
+  if (!product) return [];
+  const sameUnit = (u) => (u || "un") === (unit || "un");
+  return product.prices
+    .filter((p) => p.storeId != null && p.storeId !== storeId && sameUnit(p.unit) && Number(p.unitPrice) < price)
+    .sort((a, b) => Number(a.unitPrice) - Number(b.unitPrice))
+    .map((p) => ({ store: findStore(stores, p.storeId), price: p }));
 }
 
 function roundQty(n) {
