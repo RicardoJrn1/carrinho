@@ -157,6 +157,12 @@ Ao adicionar um produto que já está numa lista da família (ex.: «Arroz» no 
 
 A comparação de nomes ignora maiúsculas e acentos (`lib/text.js` no frontend = `TextUtils.normalize` no backend).
 
+### Essenciais (catálogo de itens)
+
+Na barra de adicionar há um botão de grelha que abre o catálogo de essenciais: itens comuns por categoria (tipos de arroz, massa, feijão, lacticínios, limpeza…). Basta tocar para adicionar, e os que já estão na lista aparecem com ✓. Ao escrever, as sugestões juntam o que a família já comprou (com preço) e os itens do catálogo.
+
+Para acrescentar ou mudar itens, edite `frontend/src/lib/catalog.js`. Os sinónimos servem só para a pesquisa: "macarrão" encontra as massas e "presunto" encontra o fiambre.
+
 ### Lista base
 
 No menu ⋯ de uma lista: **Guardar como lista base**. Fica uma por mercado (e uma para "sem preferência"); guardar de novo substitui. Ao criar uma lista nova desse mercado, a app pergunta **"Usar a última lista guardada?"** e copia os itens (por marcar, sem preço).

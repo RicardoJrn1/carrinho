@@ -1,20 +1,25 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
-import { Plus } from "lucide-react";
+import { LayoutGrid, Plus } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { usePrices } from "@/hooks/useApi";
+import { searchCatalog } from "@/lib/catalog";
 import { formatEuro } from "@/lib/format";
 import { findStore } from "@/lib/stores";
+import { normalizeName } from "@/lib/text";
 import StoreBadge from "@/components/stores/StoreBadge";
+
+const MAX_SUGGESTIONS = 6;
 
 /**
  * Campo para adicionar itens rapidamente.
  *  - "2 leite" adiciona 2 unidades de leite
- *  - sugere produtos já comprados antes, com o último preço
+ *  - sugere produtos já comprados antes (com o último preço) e itens do catálogo de essenciais
  *  - onPickStore: se existir, o logótipo é um botão para escolher o mercado; senão é fixo
+ *  - onOpenCatalog: botão que abre o catálogo de essenciais
  */
-export default function AddItemBar({ storeId, stores, onAdd, onPickStore }) {
+export default function AddItemBar({ storeId, stores, onAdd, onPickStore, onOpenCatalog }) {
   const [text, setText] = useState("");
   const [query, setQuery] = useState("");
   const [focused, setFocused] = useState(false);
@@ -28,10 +33,18 @@ export default function AddItemBar({ storeId, stores, onAdd, onPickStore }) {
   }, [text]);
 
   const { data: matches } = usePrices(query.length >= 2 ? query : null);
-  const suggestions =
-    focused && query.length >= 2
-      ? (matches || []).filter((p) => p.name.toLowerCase() !== query.toLowerCase()).slice(0, 4)
-      : [];
+  const suggestions = [];
+  if (focused && query.length >= 2) {
+    const typed = normalizeName(query);
+    // 1.º o que a família já comprou (tem preço); depois completa com o catálogo.
+    const bought = (matches || []).filter((p) => normalizeName(p.name) !== typed).slice(0, 4);
+    const seen = new Set([typed, ...bought.map((p) => normalizeName(p.name))]);
+    const fromCatalog = searchCatalog(query)
+      .filter((c) => !seen.has(c.key))
+      .slice(0, MAX_SUGGESTIONS - bought.length)
+      .map((c) => ({ key: `catalogo-${c.key}`, name: c.name, prices: [] }));
+    suggestions.push(...bought, ...fromCatalog);
+  }
 
   // onAdd pode devolver false (ex.: cancelou o aviso de item repetido): aí o texto fica no campo.
   const submit = async (name) => {
@@ -82,6 +95,18 @@ export default function AddItemBar({ storeId, stores, onAdd, onPickStore }) {
           enterKeyHint="done"
           aria-label="Novo item"
         />
+        {onOpenCatalog && (
+          <motion.button
+            type="button"
+            whileTap={{ scale: 0.85 }}
+            onClick={onOpenCatalog}
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-control bg-soft text-fg-2 transition-colors hover:text-fg"
+            aria-label="Escolher dos essenciais"
+            title="Escolher dos essenciais"
+          >
+            <LayoutGrid className="h-5 w-5" />
+          </motion.button>
+        )}
         <motion.button
           type="submit"
           whileTap={{ scale: 0.85, rotate: 90 }}

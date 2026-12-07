@@ -1,12 +1,13 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
-import { Carrot, CircleAlert, MoreHorizontal, ShoppingCart } from "lucide-react";
+import { Carrot, CircleAlert, LayoutGrid, MoreHorizontal, ShoppingCart } from "lucide-react";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSWRConfig } from "swr";
 import AddItemBar from "@/components/items/AddItemBar";
 import CartBar from "@/components/items/CartBar";
+import CatalogSheet, { namesInList } from "@/components/items/CatalogSheet";
 import CheckoutSheet from "@/components/items/CheckoutSheet";
 import DuplicateSheet from "@/components/items/DuplicateSheet";
 import ItemSheet from "@/components/items/ItemSheet";
@@ -53,6 +54,8 @@ export default function ListPage() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [renaming, setRenaming] = useState(false);
   const [duplicate, setDuplicate] = useState(null); // aviso de item repetido: { ..., resolve }
+  const [catalogOpen, setCatalogOpen] = useState(false);
+  const itemNames = useMemo(() => namesInList(list?.items), [list?.items]);
 
   // Objeto estável para o formulário de renomear não ser reposto a cada atualização automática.
   const listInfo = useMemo(
@@ -178,6 +181,9 @@ export default function ListPage() {
     }
   };
 
+  // Mercado onde os novos itens entram (o da lista, ou o escolhido no logótipo da barra).
+  const targetStoreId = isStoreList ? list.storeId : addStoreId;
+
   const checkoutGroup = groups.find((g) => g.key === checkoutKey);
   const checkoutItems = checkoutGroup?.items.filter((i) => i.checked) || [];
 
@@ -255,10 +261,11 @@ export default function ListPage() {
           <StoreTabs tabs={groups} active={tab} onChange={changeTab} totalCount={list.items.length} />
         )}
         <AddItemBar
-          storeId={isStoreList ? list.storeId : addStoreId}
+          storeId={targetStoreId}
           stores={stores}
           onAdd={handleAdd}
           onPickStore={isStoreList ? undefined : () => setPickingStore(true)}
+          onOpenCatalog={() => setCatalogOpen(true)}
         />
       </div>
 
@@ -269,10 +276,19 @@ export default function ListPage() {
           title="Lista vazia"
           text={
             isStoreList
-              ? `Escreva acima o que precisa no ${storeOf(list.storeId).name}.`
-              : "Escreva acima o que precisa. Toque no círculo para escolher o mercado de cada item."
+              ? `Escreva acima o que precisa no ${storeOf(list.storeId).name}, ou escolha dos essenciais.`
+              : "Escreva acima o que precisa, ou escolha dos essenciais. Toque no círculo para escolher o mercado de cada item."
           }
-        />
+        >
+          <button
+            type="button"
+            onClick={() => setCatalogOpen(true)}
+            className="inline-flex h-11 items-center gap-2 rounded-control border border-line bg-surface px-4 font-strong shadow-soft"
+          >
+            <LayoutGrid className="h-4 w-4" />
+            Escolher dos essenciais
+          </button>
+        </EmptyState>
       ) : (
         <motion.div layout className="mt-2 space-y-5">
           <AnimatePresence mode="popLayout">
@@ -306,6 +322,15 @@ export default function ListPage() {
         onClose={() => setEditing(null)}
         onSave={actions.update}
         onDelete={actions.remove}
+      />
+
+      {/* Antes do aviso de repetido, para esse aviso aparecer por cima do catálogo. */}
+      <CatalogSheet
+        open={catalogOpen}
+        onClose={() => setCatalogOpen(false)}
+        store={targetStoreId != null ? storeOf(targetStoreId) : null}
+        inList={itemNames}
+        onAdd={(name) => handleAdd({ name, quantity: 1, storeId: targetStoreId })}
       />
 
       <DuplicateSheet

@@ -1,26 +1,39 @@
 "use client";
 
 import { AnimatePresence, motion, useDragControls } from "framer-motion";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
+
+/** Painéis abertos, do mais antigo ao mais recente: o Esc fecha só o de cima. */
+const openSheets = [];
 
 /**
  * Painel que sobe do fundo do ecrã (padrão mobile).
  * Fecha ao tocar fora, com Esc, ou arrastando para baixo pela "pega".
+ * Pode abrir-se um painel por cima de outro (ex.: aviso de repetido sobre o catálogo).
  */
 export default function BottomSheet({ open, onClose, title, children }) {
   const drag = useDragControls();
+  const onCloseRef = useRef(onClose);
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  });
 
   useEffect(() => {
     if (!open) return;
-    const onKey = (e) => e.key === "Escape" && onClose();
+    const sheet = {};
+    openSheets.push(sheet);
+    const onKey = (e) => {
+      if (e.key === "Escape" && openSheets.at(-1) === sheet) onCloseRef.current();
+    };
     document.addEventListener("keydown", onKey);
     const previous = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => {
+      openSheets.splice(openSheets.indexOf(sheet), 1);
       document.removeEventListener("keydown", onKey);
       document.body.style.overflow = previous;
     };
-  }, [open, onClose]);
+  }, [open]);
 
   return (
     <AnimatePresence>
