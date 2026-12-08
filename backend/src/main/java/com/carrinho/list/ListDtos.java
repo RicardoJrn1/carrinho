@@ -7,12 +7,16 @@ import java.util.List;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 public final class ListDtos {
 
     private ListDtos() {
     }
+
+    /** Id de secção: letras minúsculas e hífenes (ex.: "frutas-legumes"). */
+    static final String CATEGORY_ID = "[a-z][a-z-]{1,29}";
 
     // ---------- Pedidos ----------
 
@@ -37,7 +41,10 @@ public final class ListDtos {
             @DecimalMin("0") @DecimalMax("99999") BigDecimal unitPrice,
             /* Embalagem opcional (ex.: 500 + "g"), para o preço por kg/L. */
             @DecimalMin("0.001") @DecimalMax("99999") BigDecimal packSize,
-            @Size(max = 4) String packUnit) {
+            @Size(max = 4) String packUnit,
+            /* Secção da loja (id do frontend, ex.: "doces"); sem valor, usa a que a família escolheu antes. */
+            @Pattern(regexp = CATEGORY_ID) String category,
+            Boolean storeBrand) {
     }
 
     /**
@@ -55,7 +62,14 @@ public final class ListDtos {
             Boolean checked,
             @DecimalMin("0.001") @DecimalMax("99999") BigDecimal packSize,
             @Size(max = 4) String packUnit,
-            Boolean clearPack) {
+            Boolean clearPack,
+            /* Muda a secção do item e de todos os itens iguais da família (fica lembrada). */
+            @Pattern(regexp = CATEGORY_ID) String category,
+            /* true = volta à secção automática (pelo nome). */
+            Boolean clearCategory,
+            Boolean storeBrand,
+            /* Passa o item para outra lista da família (ex.: "sem preferência" comprado no Pingo Doce). */
+            Long listId) {
     }
 
     // ---------- Respostas ----------
@@ -75,6 +89,8 @@ public final class ListDtos {
             BigDecimal lineTotal,
             BigDecimal packSize,
             String packUnit,
+            String category,
+            boolean storeBrand,
             /* Último preço conhecido (histórico), usado quando ainda não há preço anotado. */
             BigDecimal estimatedUnitPrice,
             boolean estimateFromOtherStore,
@@ -87,7 +103,8 @@ public final class ListDtos {
      * key = nome normalizado (sem acentos/maiúsculas), para detetar o mesmo produto noutro mercado.
      */
     public record OpenItemDto(Long id, String name, String key, BigDecimal quantity, String unit, Long storeId,
-                              boolean checked, Long listId, String listName) {
+                              boolean checked, Long listId, String listName, BigDecimal unitPrice,
+                              BigDecimal lineTotal, String category, boolean storeBrand) {
     }
 
     public record ListDetailDto(Long id, String name, String emoji, Long storeId, List<ItemDto> items) {

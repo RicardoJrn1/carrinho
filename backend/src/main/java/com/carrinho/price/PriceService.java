@@ -45,7 +45,7 @@ public class PriceService {
      */
     @Transactional
     public void remember(Family family, String productName, Store store, BigDecimal unitPrice, String unit,
-                         BigDecimal packSize, String packUnit) {
+                         BigDecimal packSize, String packUnit, boolean storeBrand) {
         if (store == null || unitPrice == null) {
             return;
         }
@@ -58,14 +58,15 @@ public class PriceService {
         if (last.isPresent()) {
             PriceRecord r = last.get();
             boolean same = sameUnit(r.getUnit(), unit) && r.getUnitPrice().compareTo(unitPrice) == 0
-                    && PackSize.same(r.getPackSize(), r.getPackUnit(), packSize, packUnit);
+                    && PackSize.same(r.getPackSize(), r.getPackUnit(), packSize, packUnit)
+                    && r.isStoreBrand() == storeBrand;
             boolean recent = r.getRecordedAt().isAfter(Instant.now().minus(SAME_VISIT));
             if (same || recent) {
-                r.update(productName, unitPrice, unit, packSize, packUnit);
+                r.update(productName, unitPrice, unit, packSize, packUnit, storeBrand);
                 return;
             }
         }
-        records.save(new PriceRecord(family, key, productName, store, unitPrice, unit, packSize, packUnit));
+        records.save(new PriceRecord(family, key, productName, store, unitPrice, unit, packSize, packUnit, storeBrand));
     }
 
     /** Último preço guardado de um produto num mercado. */
@@ -122,7 +123,7 @@ public class PriceService {
             BigDecimal perBase = PackSize.pricePerBase(r.getUnitPrice(), r.getUnit(), r.getPackSize(), r.getPackUnit());
             perStore.putIfAbsent(storeId, new StorePriceDto(storeId, r.getUnitPrice(), r.getUnit(), r.getPackSize(),
                     r.getPackUnit(), perBase, perBase != null ? PackSize.baseUnit(r.getUnit(), r.getPackUnit()) : null,
-                    r.getRecordedAt()));
+                    r.isStoreBrand(), r.getRecordedAt()));
         }
         List<StorePriceDto> prices = new ArrayList<>(perStore.values());
         List<StorePriceDto> withStore = prices.stream().filter(p -> p.storeId() != null).toList();

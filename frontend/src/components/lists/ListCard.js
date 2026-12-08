@@ -5,9 +5,13 @@ import { ChevronRight, ShoppingCart } from "lucide-react";
 import Link from "next/link";
 import StoreBadge from "@/components/stores/StoreBadge";
 import ThemedIcon from "@/components/ui/ThemedIcon";
+import { formatEuro } from "@/lib/format";
 
-/** store: mercado da lista (logótipo no ícone) ou null = "sem preferência" (🛒). */
-export default function ListCard({ list, store, index = 0 }) {
+/**
+ * store: mercado da lista (logótipo no ícone) ou null = "sem preferência" (🛒).
+ * cartTotal: soma dos itens riscados com preço (o que já está no carrinho desta lista).
+ */
+export default function ListCard({ list, store, cartTotal, index = 0 }) {
   const progress = list.itemCount ? list.checkedCount / list.itemCount : 0;
   return (
     <motion.li
@@ -32,6 +36,7 @@ export default function ListCard({ list, store, index = 0 }) {
           <span className="block truncate heading text-lg">{list.name}</span>
           <span className="block text-sm font-meta text-fg-3">
             {list.itemCount === 0 ? "Vazia" : `${list.checkedCount} de ${list.itemCount} no carrinho`}
+            {cartTotal > 0 && ` · ${formatEuro(cartTotal)}`}
           </span>
           <span className="mt-2 block h-2 overflow-hidden rounded-full bg-subtle">
             <motion.span

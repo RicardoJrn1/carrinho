@@ -3,10 +3,13 @@ import {
   Bath,
   Bean,
   Beef,
+  Candy,
   Carrot,
   Croissant,
   CupSoda,
+  House,
   Milk,
+  PawPrint,
   ShoppingBasket,
   Snowflake,
   SprayCan,
@@ -20,7 +23,9 @@ import { normalizeName } from "./text";
  *
  * Cada item é um nome, ou [nome, "sinónimos"] — os sinónimos só servem para a pesquisa
  * (ex.: quem escreve "macarrão" encontra as massas; "presunto" encontra o fiambre).
- * Para acrescentar itens basta editar esta lista.
+ * keywords: palavras que, num nome escrito à mão, mandam o item para esta secção
+ * (ex.: "Biscoitos de manteiga" → Doces e snacks), mesmo que o produto não esteja no catálogo.
+ * Para acrescentar itens ou palavras basta editar esta lista.
  */
 export const CATALOG = [
   {
@@ -111,11 +116,29 @@ export const CATALOG = [
       ["Cacau em pó", "chocolate nesquik achocolatado"],
       "Cereais",
       ["Flocos de aveia", "aveia"],
-      "Bolachas",
       ["Compota", "geleia doce"],
       "Mel",
       ["Leite condensado", "lata"],
+    ],
+  },
+  {
+    id: "doces",
+    name: "Doces e snacks",
+    emoji: "🍪",
+    icon: Candy,
+    keywords:
+      "biscoito bolacha chocolate chocolatada gomas guloseima rebucado caramelo bombom snack chips pipoca wafer barrita nutella sobremesa pudim gelatina doce marshmallow tremoco amendoim",
+    items: [
+      ["Bolachas", "biscoitos"],
+      ["Bolachas Maria", "biscoitos"],
+      ["Bolachas de chocolate", "biscoitos"],
       ["Chocolate", "tablete"],
+      ["Gomas", "guloseimas"],
+      ["Batatas fritas de pacote", "chips snacks"],
+      "Pipocas",
+      ["Frutos secos", "amendoins nozes amendoas cajus"],
+      ["Barras de cereais", "barritas"],
+      ["Sobremesas", "pudim gelatina mousse"],
     ],
   },
   {
@@ -299,6 +322,35 @@ export const CATALOG = [
       ["Pensos higiénicos", "absorvente"],
     ],
   },
+  {
+    id: "casa",
+    name: "Casa",
+    emoji: "🏠",
+    icon: House,
+    keywords: "pilha lampada vela guardanapo fosforo isqueiro descartavel copo prato talher toalha vaso decoracao cozinha",
+    items: [
+      "Pilhas",
+      "Lâmpadas",
+      ["Velas", "velas perfumadas"],
+      "Guardanapos",
+      ["Fósforos", "isqueiro"],
+      ["Sacos de congelação", "sacos zip"],
+      ["Pratos e copos descartáveis", "festa"],
+    ],
+  },
+  {
+    id: "animais",
+    name: "Animais",
+    emoji: "🐾",
+    icon: PawPrint,
+    keywords: "racao cao gato areia animal petisco coleira passaro aquario",
+    items: [
+      ["Ração para cão", "cao racao"],
+      ["Ração para gato", "gato racao"],
+      ["Areia para gato", "gato"],
+      ["Snacks para animais", "petiscos"],
+    ],
+  },
 ];
 
 /** Todos os itens, já preparados para a pesquisa. */
@@ -347,9 +399,12 @@ const WALK_ORDER = [
   "arroz-massa",
   "leguminosas",
   "mercearia",
+  "doces",
   "bebidas",
   "limpeza",
   "higiene",
+  "casa",
+  "animais",
   "congelados",
 ];
 export const SECTIONS = [...WALK_ORDER.map((id) => CATALOG.find((c) => c.id === id)), OTHER_SECTION];
@@ -384,21 +439,35 @@ const BY_ANY_WORD = majorityMap(
   ),
 );
 const SECTION_BY_ID = new Map(SECTIONS.map((s) => [s.id, s]));
+/** Palavras-chave de cada secção (ex.: "biscoito" → doces): valem mais do que adivinhar pelo catálogo. */
+const BY_KEYWORD = new Map(
+  CATALOG.flatMap((c) => (c.keywords || "").split(" ").filter(Boolean).map((w) => [singular(normalizeName(w)), c.id])),
+);
+
+/** Secção pelo id ("doces"), ou null. */
+export function sectionById(id) {
+  return SECTION_BY_ID.get(id) ?? null;
+}
 
 /**
- * Secção da loja de um item, pelo nome:
+ * Secção da loja de um item:
+ *  0. a que a família escolheu para este produto (category, guardada no servidor);
  *  1. nome igual a um item do catálogo ("Arroz agulha", "bananas");
- *  2. primeira palavra ("Iogurte de morango" → lacticínios, "Bife do lombo" → talho);
- *  3. qualquer palavra ou sinónimo ("Esparguete integral", "macarrão");
- *  4. senão, "Outros".
+ *  2. palavra-chave na primeira palavra ("Biscoitos de manteiga" → doces);
+ *  3. primeira palavra de um item do catálogo ("Iogurte de morango" → lacticínios, "Bife do lombo" → talho);
+ *  4. palavra-chave ou palavra/sinónimo do catálogo em qualquer posição ("Pacote de gomas", "macarrão");
+ *  5. senão, "Outros".
  */
-export function sectionOf(name) {
+export function sectionOf(name, category) {
+  if (category && SECTION_BY_ID.has(category)) return SECTION_BY_ID.get(category);
   const key = singularKey(normalizeName(name));
   if (!key) return OTHER_SECTION;
   const words = key.split(" ");
   const id =
     BY_KEY.get(key) ??
+    BY_KEYWORD.get(words[0]) ??
     BY_FIRST_WORD.get(words[0]) ??
+    words.map((w) => BY_KEYWORD.get(w)).find(Boolean) ??
     words.map((w) => BY_ANY_WORD.get(w)).find(Boolean) ??
     OTHER_SECTION.id;
   return SECTION_BY_ID.get(id) ?? OTHER_SECTION;

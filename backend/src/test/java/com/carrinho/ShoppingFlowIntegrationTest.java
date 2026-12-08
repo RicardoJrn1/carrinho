@@ -576,6 +576,69 @@ class ShoppingFlowIntegrationTest {
                 .content("{\"packSize\":2,\"packUnit\":\"caixas\"}")).andExpect(status().isBadRequest());
     }
 
+    /** Categoria lembrada por produto, marca branca, passar item de lista e novos mercados. */
+    @Test
+    void categoryStoreBrandMoveAndNewStores() throws Exception {
+        String zeca = register("zeca");
+        call(auth(post("/api/families"), zeca), "{\"name\":\"Casa Zé\"}", 200);
+        JsonNode stores = call(auth(get("/api/stores"), zeca), null, 200);
+        long pingoDoce = findStore(stores, "Pingo Doce");
+        findStore(stores, "Normal");
+        findStore(stores, "Homa");
+
+        long pd = call(auth(post("/api/lists"), zeca), "{\"name\":\"PD\",\"storeId\":" + pingoDoce + "}", 201)
+                .get("id").asLong();
+        long semana = call(auth(post("/api/lists"), zeca), "{\"name\":\"Semana\"}", 201).get("id").asLong();
+
+        // Categoria: mudar num item aplica-se aos iguais e fica lembrada para itens novos
+        JsonNode a1 = call(auth(post("/api/lists/" + pd + "/items"), zeca), "{\"name\":\"Tostas\"}", 201);
+        assert !a1.has("category") : "sem escolha, a app adivinha pelo nome";
+        JsonNode a2 = call(auth(post("/api/lists/" + semana + "/items"), zeca), "{\"name\":\"tostas\"}", 201);
+        call(auth(patch("/api/items/" + a1.get("id").asLong()), zeca), "{\"category\":\"doces\"}", 200);
+        JsonNode open = call(auth(get("/api/items/open"), zeca), null, 200);
+        for (JsonNode i : open) {
+            if (i.get("key").asText().equals("tostas")) {
+                assert i.get("category").asText().equals("doces") : "o item igual na outra lista também muda";
+            }
+        }
+        JsonNode a3 = call(auth(post("/api/lists/" + pd + "/items"), zeca), "{\"name\":\"TOSTAS\"}", 201);
+        assert a3.get("category").asText().equals("doces");
+        mvc.perform(auth(patch("/api/items/" + a2.get("id").asLong()), zeca).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"category\":\"Doces & Snacks\"}")).andExpect(status().isBadRequest());
+        call(auth(patch("/api/items/" + a2.get("id").asLong()), zeca), "{\"clearCategory\":true}", 200);
+        assert !call(auth(post("/api/lists/" + pd + "/items"), zeca), "{\"name\":\"tostas\"}", 201).has("category");
+
+        // Marca branca: fica com o preço e vem nos itens novos desse mercado
+        JsonNode leite = call(auth(post("/api/lists/" + pd + "/items"), zeca),
+                "{\"name\":\"Leite\",\"unitPrice\":0.69,\"storeBrand\":true}", 201);
+        assert leite.get("storeBrand").asBoolean();
+        JsonNode leite2 = call(auth(post("/api/lists/" + pd + "/items"), zeca), "{\"name\":\"leite\"}", 201);
+        assert leite2.get("storeBrand").asBoolean() && leite2.get("unitPrice").decimalValue().compareTo(new java.math.BigDecimal("0.69")) == 0;
+        JsonNode prices = call(auth(get("/api/prices").param("q", "leite"), zeca), null, 200);
+        assert prices.get(0).get("prices").get(0).get("storeBrand").asBoolean();
+
+        // "Sem preferência" comprado no Pingo Doce: passa para a lista do Pingo Doce, riscado
+        JsonNode pao = call(auth(post("/api/lists/" + semana + "/items"), zeca), "{\"name\":\"Pão\",\"unitPrice\":0.15}", 201);
+        assert !pao.has("storeId");
+        JsonNode moved = call(auth(patch("/api/items/" + pao.get("id").asLong()), zeca),
+                "{\"listId\":" + pd + ",\"checked\":true}", 200);
+        assert moved.get("storeId").asLong() == pingoDoce && moved.get("checked").asBoolean();
+        boolean inPd = false;
+        for (JsonNode i : call(auth(get("/api/lists/" + pd), zeca), null, 200).get("items")) {
+            inPd |= i.get("id").asLong() == pao.get("id").asLong();
+        }
+        assert inPd;
+        for (JsonNode i : call(auth(get("/api/lists/" + semana), zeca), null, 200).get("items")) {
+            assert i.get("id").asLong() != pao.get("id").asLong() : "saiu da lista de origem";
+        }
+        // O resumo dos itens abertos traz o preço (para o total do carrinho na página inicial)
+        for (JsonNode i : call(auth(get("/api/items/open"), zeca), null, 200)) {
+            if (i.get("id").asLong() == pao.get("id").asLong()) {
+                assert i.get("lineTotal").decimalValue().compareTo(new java.math.BigDecimal("0.15")) == 0;
+            }
+        }
+    }
+
     // ---------- utilitários ----------
 
     private String register(String username) throws Exception {

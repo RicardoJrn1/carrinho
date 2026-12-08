@@ -60,6 +60,13 @@ public class ListItem {
     @Column(length = 4)
     private String packUnit;
 
+    /** Secção da loja escolhida pela família (ex.: "doces"); null = a app adivinha pelo nome. */
+    @Column(length = 30)
+    private String category;
+
+    /** Marca branca (marca do próprio mercado). Coluna opcional: bases de dados antigas ficam com null = não. */
+    private Boolean storeBrand;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "added_by_id")
     private User addedBy;
@@ -92,6 +99,10 @@ public class ListItem {
     public void setUnitPrice(BigDecimal unitPrice) { this.unitPrice = unitPrice; }
     public BigDecimal getPackSize() { return packSize; }
     public String getPackUnit() { return packUnit; }
+    public String getCategory() { return category; }
+    public void setCategory(String category) { this.category = category; }
+    public boolean isStoreBrand() { return Boolean.TRUE.equals(storeBrand); }
+    public void setStoreBrand(boolean storeBrand) { this.storeBrand = storeBrand; }
     /** Embalagem (ex.: 500 g) — os dois valores andam sempre juntos. */
     public void setPack(BigDecimal packSize, String packUnit) {
         this.packSize = packSize;

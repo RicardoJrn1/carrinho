@@ -14,7 +14,7 @@ public final class PriceDtos {
      * pricePerBase / baseUnit: preço por kg ou L, quando se sabe (vendido a peso ou com tamanho da embalagem).
      */
     public record StorePriceDto(Long storeId, BigDecimal unitPrice, String unit, BigDecimal packSize, String packUnit,
-                                BigDecimal pricePerBase, String baseUnit, Instant recordedAt) {
+                                BigDecimal pricePerBase, String baseUnit, boolean storeBrand, Instant recordedAt) {
     }
 
     /** Comparação de preços de um produto entre mercados. */

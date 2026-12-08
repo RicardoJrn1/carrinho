@@ -4,10 +4,13 @@ import { AnimatePresence, motion } from "framer-motion";
 import { ChevronRight, CircleAlert, ListPlus, Plus, TriangleAlert, UserPlus } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import PageHeader from "@/components/layout/PageHeader";
+import CartSummaryCard, { cartSummary } from "@/components/lists/CartSummaryCard";
+import ItemSearch from "@/components/lists/ItemSearch";
 import ListCard from "@/components/lists/ListCard";
 import ListFormSheet from "@/components/lists/ListFormSheet";
+import QuickAddSheet from "@/components/lists/QuickAddSheet";
 import Avatar from "@/components/ui/Avatar";
 import ThemedIcon from "@/components/ui/ThemedIcon";
 import Button from "@/components/ui/Button";
@@ -15,7 +18,7 @@ import EmptyState from "@/components/ui/EmptyState";
 import { PageLoader } from "@/components/ui/Spinner";
 import { useToast } from "@/components/ui/Toast";
 import { useAuth } from "@/context/AuthContext";
-import { useFamily, useLists, useStats, useStores } from "@/hooks/useApi";
+import { useFamily, useLists, useOpenItems, useStats, useStores } from "@/hooks/useApi";
 import { api } from "@/lib/api";
 import { budgetStatus, monthName } from "@/lib/budget";
 import { precachePages } from "@/lib/pwa";
@@ -30,6 +33,18 @@ export default function ListsPage() {
   const pendingRequests =
     family && family.ownerId === user?.id ? family.members.filter((m) => m.pending).length : 0;
   const [creating, setCreating] = useState(false);
+  const { data: openItems = [] } = useOpenItems();
+  // Adicionar um item diretamente a um mercado (sem abrir a lista): null = fechado.
+  const [quickAdd, setQuickAdd] = useState(null);
+  const cart = useMemo(() => cartSummary(openItems, stores), [openItems, stores]);
+  // Total do carrinho de cada lista (para o cartão da lista).
+  const cartByList = useMemo(() => {
+    const totals = new Map();
+    for (const i of openItems) {
+      if (i.checked && i.lineTotal != null) totals.set(i.listId, (totals.get(i.listId) || 0) + Number(i.lineTotal));
+    }
+    return totals;
+  }, [openItems]);
   const router = useRouter();
   const toast = useToast();
 
@@ -91,6 +106,10 @@ export default function ListsPage() {
         </motion.div>
       )}
 
+      <ItemSearch openItems={openItems} stores={stores} onAdd={(name) => setQuickAdd({ name })} />
+
+      <CartSummaryCard summary={cart} />
+
       {budget && budget.level !== "ok" && (
         <Link
           href="/app/historico"
@@ -151,6 +170,7 @@ export default function ListsPage() {
                 key={list.id}
                 list={list}
                 store={stores.find((s) => s.id === list.storeId) ?? null}
+                cartTotal={cartByList.get(list.id)}
                 index={i}
               />
             ))}
@@ -172,6 +192,15 @@ export default function ListsPage() {
       )}
 
       <ListFormSheet open={creating} onClose={() => setCreating(false)} onSubmit={createList} />
+
+      <QuickAddSheet
+        open={Boolean(quickAdd)}
+        onClose={() => setQuickAdd(null)}
+        initialName={quickAdd?.name ?? ""}
+        lists={lists ?? []}
+        stores={stores}
+        openItems={openItems}
+      />
     </>
   );
 }

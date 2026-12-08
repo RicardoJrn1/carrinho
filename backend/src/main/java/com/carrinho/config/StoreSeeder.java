@@ -39,7 +39,9 @@ public class StoreSeeder implements ApplicationRunner {
             new Default("Lidl", "#BCD6F2"),
             new Default("Aldi", "#C9CCF0"),
             new Default("Mercadona", "#D6EBC0"),
-            new Default("Auchan", "#F5C6D6"));
+            new Default("Auchan", "#F5C6D6"),
+            new Default("Normal", "#E3E3E3"),
+            new Default("Homa", "#F2E1B0"));
 
     /** Mercado retirado → mercado que o substitui. */
     private static final Map<String, String> RETIRED = Map.of("Minipreço", "Auchan");

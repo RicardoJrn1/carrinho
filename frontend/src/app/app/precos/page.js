@@ -78,7 +78,10 @@ export default function PricesPage() {
                           ${cheapest ? "bg-accent-soft ring-1 ring-accent/40" : "bg-soft"}`}
                       >
                         <StoreBadge store={store} size={24} />
-                        <span className="text-fg-2">{store.name}</span>
+                        <span className="text-fg-2">
+                          {store.name}
+                          {price.storeBrand && <span className="font-meta text-fg-3"> · marca branca</span>}
+                        </span>
                         <span className="tabular-nums">
                           {formatEuro(price.unitPrice)}
                           {price.unit && price.unit !== "un" && <span className="text-fg-3">/{price.unit}</span>}

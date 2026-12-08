@@ -15,6 +15,7 @@ import { formatEuro, formatQuantity, formatShortDate, roundCents } from "@/lib/f
 import { findStore } from "@/lib/stores";
 import { normalizeName } from "@/lib/text";
 import { formatPack, formatPerBase, PACK_UNITS, pricePerBase } from "@/lib/unitPrice";
+import { SECTIONS, sectionOf } from "@/lib/catalog";
 
 const UNITS = ["un", "kg", "g", "L", "emb"];
 
@@ -45,6 +46,8 @@ export default function ItemSheet({ item: openItem, stores, lockedStore, onClose
         // Tamanho da embalagem (texto, para aceitar "1,5") e a sua unidade
         packSize: item.packSize != null ? String(Number(item.packSize)).replace(".", ",") : "",
         packUnit: item.packUnit || "g",
+        category: item.category ?? null, // null = automática (pelo nome)
+        storeBrand: Boolean(item.storeBrand),
       });
     }
   }, [openItem]);
@@ -68,6 +71,8 @@ export default function ItemSheet({ item: openItem, stores, lockedStore, onClose
     if (form.unit !== (item.unit || "un")) changes.unit = form.unit;
     if (price !== (item.unitPrice != null ? Number(item.unitPrice) : null)) changes.unitPrice = price;
     if (form.storeId !== (item.storeId ?? null)) changes.storeId = form.storeId;
+    if (form.category !== (item.category ?? null)) changes.category = form.category;
+    if (form.storeBrand !== Boolean(item.storeBrand)) changes.storeBrand = form.storeBrand;
     const oldPack = item.packSize != null ? { packSize: Number(item.packSize), packUnit: item.packUnit } : null;
     if (!samePack(pack, oldPack)) {
       Object.assign(changes, pack ?? { packSize: null, packUnit: null });
@@ -315,7 +320,14 @@ export default function ItemSheet({ item: openItem, stores, lockedStore, onClose
             ) : (
               <StorePicker stores={stores} value={form.storeId} onChange={(storeId) => set({ storeId })} />
             )}
+            <StoreBrandSwitch
+              store={lockedStore ?? (form.storeId != null ? findStore(stores, form.storeId) : null)}
+              checked={form.storeBrand}
+              onChange={(storeBrand) => set({ storeBrand })}
+            />
           </section>
+
+          <CategoryPicker name={form.name} value={form.category} onChange={(category) => set({ category })} />
 
           <div className="flex gap-2 pt-1">
             <Button
@@ -338,6 +350,76 @@ export default function ItemSheet({ item: openItem, stores, lockedStore, onClose
         </form>
       )}
     </BottomSheet>
+  );
+}
+
+/** Marca branca (marca do próprio mercado): o logótipo do mercado aparece ao lado do nome do item. */
+function StoreBrandSwitch({ store, checked, onChange }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      disabled={!store}
+      onClick={() => onChange(!checked)}
+      className="mt-2 flex w-full items-center gap-3 rounded-control border border-line bg-surface p-3 text-left transition-colors hover:bg-soft disabled:opacity-50"
+    >
+      {store ? <StoreBadge store={store} size={28} /> : <span className="h-7 w-7 shrink-0 rounded-full bg-subtle" />}
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm font-strong">Marca branca</span>
+        <span className="block text-xs text-fg-3">
+          {store ? `Marca do ${store.name} — o logótipo aparece ao lado do nome` : "Escolha primeiro o mercado"}
+        </span>
+      </span>
+      <span aria-hidden className={`relative h-6 w-10 shrink-0 rounded-full transition-colors ${checked ? "bg-accent-fill" : "bg-line"}`}>
+        <span
+          className={`absolute top-0.5 h-5 w-5 rounded-full bg-surface shadow-soft transition-all ${checked ? "left-[18px]" : "left-0.5"}`}
+        />
+      </span>
+    </button>
+  );
+}
+
+/**
+ * Secção da loja do item. Sem escolha, é automática (pelo nome — ex.: "biscoitos" → Doces e snacks).
+ * Escolher uma secção fica lembrado para este produto em toda a família.
+ */
+function CategoryPicker({ name, value, onChange }) {
+  const auto = sectionOf(name);
+  const current = value ? sectionOf(name, value) : auto;
+  return (
+    <section>
+      <div className="mb-1.5 flex items-baseline justify-between gap-2">
+        <p className="text-sm font-strong text-fg-2">
+          Secção da loja{" "}
+          <span className="font-normal text-fg-3">{value ? "(escolhida)" : "(automática)"}</span>
+        </p>
+        {value && (
+          <button type="button" onClick={() => onChange(null)} className="text-xs font-strong text-link underline">
+            Automática: {auto.name}
+          </button>
+        )}
+      </div>
+      <div className="-mx-6 flex gap-2 overflow-x-auto px-6 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="radiogroup" aria-label="Secção da loja">
+        {SECTIONS.map((s) => {
+          const selected = s.id === current.id;
+          return (
+            <button
+              key={s.id}
+              type="button"
+              role="radio"
+              aria-checked={selected}
+              onClick={() => onChange(s.id === auto.id && !value ? null : s.id)}
+              className={`flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-strong whitespace-nowrap transition-colors
+                ${selected ? "bg-primary text-on-primary" : "border border-line bg-surface text-fg-2"}`}
+            >
+              <ThemedIcon emoji={s.emoji} icon={s.icon} iconClassName="h-3.5 w-3.5" />
+              {s.name}
+            </button>
+          );
+        })}
+      </div>
+    </section>
   );
 }
 

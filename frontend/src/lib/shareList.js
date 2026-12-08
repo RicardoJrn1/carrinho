@@ -40,7 +40,7 @@ export function listToText(list, stores, { bySection = true } = {}) {
     const done = items.filter((i) => i.checked);
     if (bySection) {
       for (const section of SECTIONS) {
-        const inSection = todo.filter((i) => sectionOf(i.name).id === section.id);
+        const inSection = todo.filter((i) => sectionOf(i.name, i.category).id === section.id);
         if (!inSection.length) continue;
         lines.push(`${section.emoji} ${section.name}`);
         inSection.forEach((i) => lines.push(`• ${itemText(i)}`));
@@ -61,11 +61,12 @@ export function listToText(list, stores, { bySection = true } = {}) {
   return lines.join("\n");
 }
 
-/** "1,5 kg Bananas", "2× Leite", "Pão" */
+/** "1,5 kg Bananas", "2× Leite (marca branca)", "Pão" */
 function itemText(item) {
   const qty = Number(item.quantity) || 1;
-  if (item.unit && item.unit !== "un") return `${formatQuantity(qty)} ${item.unit} ${item.name}`;
-  return qty !== 1 ? `${formatQuantity(qty)}× ${item.name}` : item.name;
+  const name = item.storeBrand ? `${item.name} (marca branca)` : item.name;
+  if (item.unit && item.unit !== "un") return `${formatQuantity(qty)} ${item.unit} ${name}`;
+  return qty !== 1 ? `${formatQuantity(qty)}× ${name}` : name;
 }
 
 /**

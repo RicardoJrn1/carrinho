@@ -18,6 +18,8 @@ const LOGOS = {
   aldi: { src: "/logos/aldi.png", padding: 0 },
   mercadona: { src: "/logos/mercadona.png", padding: 0.03 },
   auchan: { src: "/logos/auchan.png", padding: 0.14 },
+  normal: { src: "/logos/normal.svg", padding: 0.1 },
+  homa: { src: "/logos/homa.png", padding: 0 },
 };
 
 function normalize(name) {

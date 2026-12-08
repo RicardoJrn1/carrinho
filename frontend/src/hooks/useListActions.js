@@ -72,7 +72,7 @@ export function useListActions(listId, mutate) {
     [run, patchLocal],
   );
 
-  /** changes: { name, quantity, unit, storeId, unitPrice, packSize, packUnit } — null remove o valor. */
+  /** changes: { name, quantity, unit, storeId, unitPrice, packSize, packUnit, category, storeBrand } — null remove o valor. */
   const update = useCallback(
     (item, changes) => {
       const body = { ...changes };
@@ -88,6 +88,10 @@ export function useListActions(listId, mutate) {
         delete body.packSize;
         delete body.packUnit;
         body.clearPack = true;
+      }
+      if ("category" in changes && changes.category === null) {
+        delete body.category;
+        body.clearCategory = true; // volta à secção automática (pelo nome)
       }
       return run(
         patchLocal(item.id, changes),
@@ -149,6 +153,47 @@ export function useListActions(listId, mutate) {
     [add],
   );
 
+  /**
+   * Item "sem preferência" comprado neste mercado (tocar no círculo dele numa lista de mercado):
+   *  - se é desta lista, passa para este mercado e fica riscado;
+   *  - se é de outra lista, passa para esta lista (com este mercado), riscado — assim entra nesta compra.
+   * Devolve o item como fica (para abrir os detalhes).
+   */
+  const takeHere = useCallback(
+    (item, storeId) => {
+      if (String(item.listId) === String(listId)) {
+        update(item, { storeId, checked: true });
+        return { ...item, storeId, checked: true };
+      }
+      const moved = {
+        id: item.id,
+        name: item.name,
+        quantity: item.quantity,
+        unit: item.unit,
+        unitPrice: item.unitPrice ?? null,
+        category: item.category ?? null,
+        storeBrand: Boolean(item.storeBrand),
+        estimatedUnitPrice: null,
+        storeId,
+        checked: true,
+      };
+      moved.lineTotal = lineTotal(moved);
+      // Sai já do resumo (deixa de aparecer como "sem preferência" nas outras listas).
+      globalMutate(
+        OPEN_ITEMS_KEY,
+        (open) => open?.map((i) => (i.id === item.id ? { ...i, listId: Number(listId), storeId, checked: true } : i)),
+        { revalidate: false },
+      );
+      run(
+        (list) => ({ ...list, items: [...list.items.filter((i) => i.id !== item.id), moved] }),
+        { method: "PATCH", path: `/api/items/${item.id}`, body: { listId: Number(listId), storeId, checked: true } },
+        "Não foi possível passar o item para esta lista",
+      ).then(() => globalMutate(`/api/lists/${item.listId}`));
+      return moved;
+    },
+    [listId, update, run, globalMutate],
+  );
+
   /** Finalizar precisa do servidor (cria a compra no histórico): primeiro envia o que estiver na fila. */
   const checkout = useCallback(
     async (storeId) => {
@@ -190,5 +235,5 @@ export function useListActions(listId, mutate) {
     [listId, mutate, globalMutate, toast],
   );
 
-  return { toggle, update, remove, add, restore, checkout, undoCheckout };
+  return { toggle, update, remove, add, restore, takeHere, checkout, undoCheckout };
 }

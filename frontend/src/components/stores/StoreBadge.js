@@ -7,7 +7,7 @@ import { storeLogo } from "@/lib/storeLogos";
 /**
  * Ícone de um mercado: o logótipo, se existir (ver lib/storeLogos.js).
  * Sem logótipo: iniciais (Cartoon: na cor do mercado; Moderno: neutro).
- * "Sem mercado" (id null): cesto.
+ * "Sem preferência" (id null): cesto.
  * shape: "circle" (padrão) ou "square" (cantos arredondados, para ícones de listas).
  */
 export default function StoreBadge({ store, size = 36, shape = "circle", className = "" }) {

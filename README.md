@@ -135,7 +135,7 @@ Todas as rotas (exceto `/api/auth/*`) exigem `Authorization: Bearer <token>`.
 | GET/POST | `/api/lists` | Listas da família / criar |
 | GET/PATCH/DELETE | `/api/lists/{id}` | Detalhe (itens com estimativa de preço) / renomear / eliminar |
 | POST | `/api/lists/{id}/items` | Adicionar item |
-| PATCH/DELETE | `/api/items/{id}` | Editar (riscar, preço, quantidade, mudar de mercado) / remover |
+| PATCH/DELETE | `/api/items/{id}` | Editar (riscar, preço, quantidade, mercado, `category`/`clearCategory`, `storeBrand`, `listId` para passar a outra lista) / remover |
 | POST | `/api/lists/{id}/checkout` | Finalizar compra num mercado (`{ storeId }`) |
 | POST | `/api/trips/{id}/undo` | Desfazer uma compra: os itens voltam riscados à lista (`{ listId }`) |
 | GET | `/api/trips`, `/api/trips/{id}` | Histórico de compras |
@@ -187,10 +187,34 @@ O aviso de "apagado" tem um botão **Desfazer**, que volta a pôr o item igual. 
 
 ### Secções da loja
 
-Os itens aparecem arrumados pela ordem em que se percorre um supermercado: frutas e legumes, padaria, talho e peixe, lacticínios, mercearia, bebidas, limpeza, higiene e congelados (no fim, para não aquecerem). Os riscados ficam em "No carrinho".
-- A secção vem do nome do item, usando o catálogo dos essenciais: o nome exato, a primeira palavra ("Iogurte de morango" vai para os lacticínios) ou um sinónimo ("Coca-Cola" vai para as bebidas). O que não se reconhece vai para "Outros".
-- Liga-se e desliga-se em ⋯ → **Agrupar por secção da loja**. É uma preferência de cada telemóvel.
-- Código: `sectionOf()` em `lib/catalog.js`.
+Os itens aparecem arrumados pela ordem em que se percorre um supermercado: frutas e legumes, padaria, talho e peixe, lacticínios, mercearia, doces e snacks, bebidas, limpeza, higiene, casa, animais e congelados (no fim, para não aquecerem). Os riscados ficam em "No carrinho".
+- **Secção automática:** vem do nome do item.
+  - Palavras-chave: "biscoito", "gomas" e "chocolate" vão para Doces e snacks; "pilhas" para Casa; "ração" para Animais.
+  - Catálogo dos essenciais: o nome exato, a primeira palavra ("Iogurte de morango" vai para os lacticínios) ou um sinónimo ("Coca-Cola" vai para as bebidas).
+  - O que não se reconhece vai para "Outros".
+- **Mudar a secção:** nos detalhes do item → **Secção da loja**. Fica lembrada para esse produto em toda a família (tabela `product_category`) e aplica-se logo aos itens iguais. "Automática" volta a adivinhar pelo nome.
+- **Ligar e desligar:** em ⋯ → **Agrupar por secção da loja**. É uma preferência de cada telemóvel.
+- **Código:** `sectionOf(nome, categoria)` em `lib/catalog.js`. Para acrescentar palavras-chave, edite `keywords` de cada secção.
+
+### Detalhes ao pôr no carrinho
+
+Ao riscar um item, abrem logo os detalhes, para anotar o preço, a secção ou a marca branca. Desliga-se em ⋯ → **Abrir detalhes ao pôr no carrinho** (preferência de cada telemóvel).
+
+### Itens "sem preferência"
+
+Itens sem mercado escolhido (numa lista 🛒) aparecem **em todas as listas de mercado**, destacados no topo com moldura tracejada e "Sem preferência · lista «…»". Também aparecem nos separadores de mercado de uma lista 🛒.
+- **Tocar no círculo** ("comprar aqui") passa o item para a compra deste mercado: fica riscado, com este mercado, e muda para esta lista. O preço que já tinha mantém-se e fica a ser o preço deste mercado.
+- **Tocar no nome** abre a lista de onde vem.
+
+### Marca branca
+
+Nos detalhes do item → **Marca branca**: o logótipo do mercado aparece ao lado do nome. Fica guardada com o preço, por isso o mesmo produto nesse mercado volta a vir como marca branca. A página Preços mostra "marca branca" ao lado do preço.
+
+### Página inicial: procurar, adicionar e total do carrinho
+
+- **Procurar ou adicionar…:** mostra em que listas o item já está, em que mercado, e se já está no carrinho.
+- **Adicionar:** escolhe-se o mercado, e o item vai para a lista desse mercado, para uma lista 🛒 ou para uma lista nova. Funciona sem rede se a lista já existir. Avisa se o item já estiver noutra lista.
+- **No carrinho agora:** total dos itens riscados de todas as listas e mercados, com o valor de cada mercado. Cada cartão de lista mostra também o seu total.
 
 ### Partilhar a lista
 

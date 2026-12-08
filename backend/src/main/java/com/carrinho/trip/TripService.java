@@ -79,7 +79,7 @@ public class TripService {
             if (line != null) {
                 total = total.add(line);
                 priceService.remember(list.getFamily(), item.getName(), store, item.getUnitPrice(), item.getUnit(),
-                        item.getPackSize(), item.getPackUnit());
+                        item.getPackSize(), item.getPackUnit(), item.isStoreBrand());
             }
         }
         trip.setTotal(total);

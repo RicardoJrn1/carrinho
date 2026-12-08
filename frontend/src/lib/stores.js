@@ -1,5 +1,8 @@
-/** Mercado "virtual" para itens ainda sem mercado atribuído. */
-export const NO_STORE = { id: null, name: "Sem mercado", color: "#efe5dc", emoji: "🧺" };
+/**
+ * Mercado "virtual" para itens sem mercado: "sem preferência" (podem ser comprados em qualquer um).
+ * Estes itens aparecem destacados em todas as listas de mercado.
+ */
+export const NO_STORE = { id: null, name: "Sem preferência", color: "#efe5dc", emoji: "🧺" };
 
 export const STORE_COLORS = [
   "#f7b9b1",

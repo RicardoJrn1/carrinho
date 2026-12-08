@@ -1,6 +1,6 @@
 "use client";
 
-import { Bookmark, Copy, LayoutList, Pencil, RefreshCw, Share2, Trash2 } from "lucide-react";
+import { Bookmark, Copy, LayoutList, PanelBottomOpen, Pencil, RefreshCw, Share2, Trash2 } from "lucide-react";
 import { useState } from "react";
 import BottomSheet from "@/components/ui/BottomSheet";
 import Button from "@/components/ui/Button";
@@ -10,6 +10,7 @@ import Button from "@/components/ui/Button";
  * saveHint: explica onde a lista base vai ser oferecida (ex.: "nas próximas listas do Pingo Doce").
  * hasSaved: já existe uma lista base para este mercado → o botão passa a "Atualizar lista base".
  * bySection / onToggleSection: arrumar os itens por secção da loja (preferência deste dispositivo).
+ * openOnCheck / onToggleOpenOnCheck: abrir os detalhes do item ao pô-lo no carrinho (idem).
  */
 export default function ListMenuSheet({
   open,
@@ -18,6 +19,8 @@ export default function ListMenuSheet({
   onCopy,
   bySection,
   onToggleSection,
+  openOnCheck,
+  onToggleOpenOnCheck,
   onRename,
   onSaveTemplate,
   saveHint,
@@ -43,24 +46,13 @@ export default function ListMenuSheet({
           </Button>
         </div>
 
-        <button
-          type="button"
-          role="switch"
-          aria-checked={bySection}
-          onClick={onToggleSection}
-          className="flex h-12 w-full items-center gap-2 rounded-control bg-subtle px-5 text-[15px] font-strong text-fg transition-colors hover:bg-line"
-        >
-          <LayoutList className="h-5 w-5" />
-          <span className="flex-1 text-left">Agrupar por secção da loja</span>
-          <span
-            aria-hidden
-            className={`relative h-6 w-10 shrink-0 rounded-full transition-colors ${bySection ? "bg-accent-fill" : "bg-line"}`}
-          >
-            <span
-              className={`absolute top-0.5 h-5 w-5 rounded-full bg-surface shadow-soft transition-all ${bySection ? "left-[18px]" : "left-0.5"}`}
-            />
-          </span>
-        </button>
+        <Switch icon={LayoutList} label="Agrupar por secção da loja" checked={bySection} onChange={onToggleSection} />
+        <Switch
+          icon={PanelBottomOpen}
+          label="Abrir detalhes ao pôr no carrinho"
+          checked={openOnCheck}
+          onChange={onToggleOpenOnCheck}
+        />
 
         <Button variant="soft" className="w-full justify-start" onClick={onRename}>
           <Pencil className="h-5 w-5" /> Editar nome e ícone
@@ -98,5 +90,25 @@ export default function ListMenuSheet({
         )}
       </div>
     </BottomSheet>
+  );
+}
+
+function Switch({ icon: Icon, label, checked, onChange }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      onClick={onChange}
+      className="flex h-12 w-full items-center gap-2 rounded-control bg-subtle px-5 text-[15px] font-strong text-fg transition-colors hover:bg-line"
+    >
+      <Icon className="h-5 w-5" />
+      <span className="flex-1 text-left">{label}</span>
+      <span aria-hidden className={`relative h-6 w-10 shrink-0 rounded-full transition-colors ${checked ? "bg-accent-fill" : "bg-line"}`}>
+        <span
+          className={`absolute top-0.5 h-5 w-5 rounded-full bg-surface shadow-soft transition-all ${checked ? "left-[18px]" : "left-0.5"}`}
+        />
+      </span>
+    </button>
   );
 }

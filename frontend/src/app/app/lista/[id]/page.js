@@ -59,6 +59,8 @@ export default function ListPage() {
   const [catalogOpen, setCatalogOpen] = useState(false);
   // Arrumar os itens por secção da loja (frutas, padaria, talho…) — preferência deste dispositivo.
   const [bySection, setBySection] = usePreference("carrinho.porSeccao", true);
+  // Ao pôr um item no carrinho (riscar), abre logo os detalhes para anotar o preço / secção.
+  const [openOnCheck, setOpenOnCheck] = usePreference("carrinho.detalhesAoRiscar", true);
   const itemNames = useMemo(() => namesInList(list?.items), [list?.items]);
 
   // Objeto estável para o formulário de renomear não ser reposto a cada atualização automática.
@@ -73,7 +75,7 @@ export default function ListPage() {
 
   const storeOf = useCallback((storeId) => findStore(stores, storeId), [stores]);
 
-  // Agrupa os itens por mercado, pela ordem dos mercados (e "Sem mercado" no fim).
+  // Agrupa os itens por mercado, pela ordem dos mercados (e "Sem preferência" no fim).
   const groups = useMemo(() => {
     if (!list) return [];
     const byKey = new Map();
@@ -105,6 +107,21 @@ export default function ListPage() {
     const group = groups.find((g) => g.key === key);
     if (group) setAddStoreId(group.store.id);
   };
+
+  // Mercado da vista atual: o da lista, ou o separador escolhido numa lista "sem preferência".
+  const viewStoreId = isStoreList ? list.storeId : activeGroup?.store?.id ?? null;
+  // Itens "sem preferência" (sem mercado, desta e das outras listas): aparecem destacados na vista
+  // de qualquer mercado, para não se esquecerem — podem ser comprados aqui.
+  const noPreference = useMemo(() => {
+    if (!list || viewStoreId == null) return [];
+    const own = list.items
+      .filter((i) => i.storeId == null && !i.checked)
+      .map((i) => ({ ...i, listId: list.id, listName: list.name }));
+    const others = (openItems || []).filter(
+      (i) => i.storeId == null && !i.checked && String(i.listId) !== String(list.id),
+    );
+    return [...own, ...others];
+  }, [list, viewStoreId, openItems]);
 
   const scopeItems = activeGroup ? activeGroup.items : list?.items || [];
   const totals = computeTotals(scopeItems);
@@ -187,6 +204,24 @@ export default function ListPage() {
 
   // Mercado onde os novos itens entram (o da lista, ou o escolhido no logótipo da barra).
   const targetStoreId = isStoreList ? list.storeId : addStoreId;
+
+  /** Riscar / desriscar; ao pôr no carrinho, abre os detalhes (se a preferência estiver ligada). */
+  const toggleItem = (item) => {
+    actions.toggle(item);
+    if (!item.checked && openOnCheck) setEditing({ ...item, checked: true });
+  };
+
+  /** Item "sem preferência" comprado neste mercado: entra nesta compra (e abre os detalhes). */
+  const takeHere = (item) => {
+    const taken = actions.takeHere(item, viewStoreId);
+    if (openOnCheck) setEditing(taken);
+  };
+
+  /** Tocar num item "sem preferência": se é desta lista abre os detalhes; senão abre a lista dele. */
+  const openNoPreference = (item) => {
+    if (String(item.listId) === String(list.id)) setEditing(item);
+    else router.push(`/app/lista/${item.listId}`);
+  };
 
   /** Apagar (a segurar o item, ou nos detalhes), com "Desfazer" no aviso. */
   const deleteItem = (item) => {
@@ -303,7 +338,7 @@ export default function ListPage() {
         />
       </div>
 
-      {list.items.length === 0 ? (
+      {list.items.length === 0 && noPreference.length === 0 ? (
         <EmptyState
           emoji="🥕"
           icon={Carrot}
@@ -326,17 +361,26 @@ export default function ListPage() {
       ) : (
         <motion.div layout className="mt-2 space-y-5">
           <AnimatePresence mode="popLayout">
-            {(activeGroup ? [activeGroup] : groups).map((g) => (
+            {(activeGroup
+              ? [activeGroup]
+              : isStoreList
+                ? [{ key: storeKey(list.storeId), store: storeOf(list.storeId), items: [] }] // lista vazia, só com "sem preferência"
+                : groups
+            ).map((g) => (
               <StoreGroup
                 key={g.key}
                 store={g.store}
                 items={g.items}
-                showHeader={!activeGroup}
+                showHeader={!activeGroup && !isStoreList}
                 bySection={bySection}
-                onToggle={actions.toggle}
+                onToggle={toggleItem}
                 onOpen={setEditing}
                 onDelete={deleteItem}
                 onCheckout={() => setCheckoutKey(g.key)}
+                noPreference={viewStoreId != null ? noPreference : []}
+                currentListId={list.id}
+                onTakeHere={takeHere}
+                onOpenNoPreference={openNoPreference}
               />
             ))}
           </AnimatePresence>
@@ -405,6 +449,8 @@ export default function ListPage() {
         onCopy={copyList}
         bySection={bySection}
         onToggleSection={() => setBySection(!bySection)}
+        openOnCheck={openOnCheck}
+        onToggleOpenOnCheck={() => setOpenOnCheck(!openOnCheck)}
         onRename={() => {
           setMenuOpen(false);
           setRenaming(true);

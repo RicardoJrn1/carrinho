@@ -5,7 +5,7 @@ import { Check } from "lucide-react";
 import { NO_STORE } from "@/lib/stores";
 import StoreBadge from "./StoreBadge";
 
-/** Grelha para escolher um mercado (inclui "Sem mercado"). */
+/** Grelha para escolher um mercado (inclui "Sem preferência"). */
 export default function StorePicker({ stores = [], value, onChange, includeNone = true }) {
   const options = includeNone ? [...stores, NO_STORE] : stores;
   return (

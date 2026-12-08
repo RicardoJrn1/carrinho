@@ -9,6 +9,8 @@ import java.util.Objects;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.carrinho.category.ProductCategory;
+import com.carrinho.category.ProductCategoryRepository;
 import com.carrinho.common.ApiException;
 import com.carrinho.common.CurrentUser;
 import com.carrinho.common.TextUtils;
@@ -39,15 +41,18 @@ public class ListService {
     private final StoreRepository stores;
     private final PriceService priceService;
     private final SavedListRepository savedLists;
+    private final ProductCategoryRepository categories;
     private final CurrentUser currentUser;
 
     public ListService(ShoppingListRepository lists, ListItemRepository items, StoreRepository stores,
-                       PriceService priceService, SavedListRepository savedLists, CurrentUser currentUser) {
+                       PriceService priceService, SavedListRepository savedLists,
+                       ProductCategoryRepository categories, CurrentUser currentUser) {
         this.lists = lists;
         this.items = items;
         this.stores = stores;
         this.priceService = priceService;
         this.savedLists = savedLists;
+        this.categories = categories;
         this.currentUser = currentUser;
     }
 
@@ -82,7 +87,11 @@ public class ListService {
                         i.getStore() != null ? i.getStore().getId() : null,
                         i.isChecked(),
                         i.getList().getId(),
-                        i.getList().getName()))
+                        i.getList().getName(),
+                        i.getUnitPrice(),
+                        i.lineTotal(),
+                        i.getCategory(),
+                        i.isStoreBrand()))
                 .toList();
     }
 
@@ -115,6 +124,7 @@ public class ListService {
             Store store = list.getStore() != null ? list.getStore()
                     : (s.getStore() != null && s.getStore().isVisibleTo(familyId) ? s.getStore() : null);
             item.setStore(store);
+            item.setCategory(learnedCategory(familyId, s.getName()));
             applyLastPrice(item, familyId);
             item.setAddedBy(addedBy);
             items.save(item);
@@ -175,11 +185,21 @@ public class ListService {
         }
         PackSize.validate(request.packSize(), request.packUnit());
         item.setPack(request.packSize(), request.packUnit());
+        if (request.storeBrand() != null) {
+            item.setStoreBrand(request.storeBrand());
+        }
+        if (request.category() != null) {
+            item.setCategory(request.category());
+            learnCategory(list.getFamily(), item.getName(), request.category());
+        } else {
+            item.setCategory(learnedCategory(list.getFamily().getId(), item.getName()));
+        }
         if (request.unitPrice() != null) {
             item.setUnitPrice(request.unitPrice());
             rememberPrice(item);
         } else {
-            applyLastPrice(item, list.getFamily().getId()); // ex.: arroz no Pingo Doce → 0,89 € da última vez
+            // ex.: arroz no Pingo Doce → 0,89 € da última vez (e se era marca branca)
+            applyLastPrice(item, list.getFamily().getId(), request.storeBrand() == null);
         }
         item.setAddedBy(currentUser.get());
         items.save(item);
@@ -189,6 +209,15 @@ public class ListService {
     @Transactional
     public ItemDto updateItem(Long itemId, UpdateItemRequest request) {
         ListItem item = requireItem(itemId);
+        Long storeBefore = item.getStore() != null ? item.getStore().getId() : null;
+        if (request.listId() != null && !request.listId().equals(item.getList().getId())) {
+            // Passa para outra lista da família; numa lista "de um mercado" fica com esse mercado.
+            ShoppingList target = requireList(request.listId());
+            item.setList(target);
+            if (target.getStore() != null) {
+                item.setStore(target.getStore());
+            }
+        }
         if (request.name() != null && !request.name().isBlank()) {
             item.setName(request.name().trim());
         }
@@ -204,7 +233,6 @@ public class ListService {
             throw ApiException.badRequest("Esta lista é só do " + listStore.getName()
                     + ". Para escolher outro mercado, mude o ícone da lista para «Sem preferência».");
         }
-        Long storeBefore = item.getStore() != null ? item.getStore().getId() : null;
         if (Boolean.TRUE.equals(request.clearStore())) {
             item.setStore(null);
         } else if (request.storeId() != null) {
@@ -212,6 +240,18 @@ public class ListService {
         }
         boolean storeChanged = !Objects.equals(storeBefore, item.getStore() != null ? item.getStore().getId() : null);
         boolean packChanged = false;
+        boolean brandChanged = false;
+        if (request.storeBrand() != null) {
+            brandChanged = item.isStoreBrand() != request.storeBrand();
+            item.setStoreBrand(request.storeBrand());
+        }
+        if (Boolean.TRUE.equals(request.clearCategory())) {
+            item.setCategory(null);
+            learnCategory(item.getList().getFamily(), item.getName(), null);
+        } else if (request.category() != null) {
+            item.setCategory(request.category());
+            learnCategory(item.getList().getFamily(), item.getName(), request.category());
+        }
         if (Boolean.TRUE.equals(request.clearPack())) {
             packChanged = item.getPackSize() != null;
             item.setPack(null, null);
@@ -225,12 +265,17 @@ public class ListService {
         } else if (request.unitPrice() != null) {
             item.setUnitPrice(request.unitPrice());
             rememberPrice(item);
-        } else if (packChanged && item.getUnitPrice() != null && !storeChanged) {
-            rememberPrice(item); // mesmo preço, mas agora com o tamanho da embalagem
-        } else if (storeChanged) {
-            // Mudou de mercado sem dizer o preço: passa a valer o último preço do mercado novo (se houver).
-            item.setUnitPrice(null);
-            applyLastPrice(item, item.getList().getFamily().getId());
+        } else if ((packChanged || brandChanged) && item.getUnitPrice() != null && !storeChanged) {
+            rememberPrice(item); // mesmo preço, mas agora com o tamanho da embalagem / marca branca
+        } else if (storeChanged && item.getStore() != null) {
+            if (storeBefore == null && item.getUnitPrice() != null) {
+                // Estava "sem mercado" com preço (ex.: sem preferência, comprado aqui): o preço passa a ser deste mercado.
+                rememberPrice(item);
+            } else {
+                // Mudou de um mercado para outro sem dizer o preço: vale o último preço do mercado novo (se houver).
+                item.setUnitPrice(null);
+                applyLastPrice(item, item.getList().getFamily().getId(), false);
+            }
         }
         if (request.checked() != null) {
             item.setChecked(request.checked());
@@ -286,6 +331,11 @@ public class ListService {
      * Se o item ainda não tem unidade, adota a do preço guardado (ex.: bananas ao kg).
      */
     private void applyLastPrice(ListItem item, Long familyId) {
+        applyLastPrice(item, familyId, true);
+    }
+
+    /** adoptBrand: o item fica "marca branca" se o preço guardado era da marca branca. */
+    private void applyLastPrice(ListItem item, Long familyId, boolean adoptBrand) {
         if (item.getUnitPrice() != null || item.getStore() == null) {
             return;
         }
@@ -298,6 +348,9 @@ public class ListService {
                 if (item.getPackSize() == null) {
                     item.setPack(last.getPackSize(), last.getPackUnit());
                 }
+                if (adoptBrand && last.isStoreBrand()) {
+                    item.setStoreBrand(true);
+                }
             }
         });
     }
@@ -305,7 +358,35 @@ public class ListService {
     /** Guarda o preço do item como o preço do produto no mercado do item. */
     private void rememberPrice(ListItem item) {
         priceService.remember(item.getList().getFamily(), item.getName(), item.getStore(), item.getUnitPrice(),
-                item.getUnit(), item.getPackSize(), item.getPackUnit());
+                item.getUnit(), item.getPackSize(), item.getPackUnit(), item.isStoreBrand());
+    }
+
+    /** Secção que a família escolheu para este produto (null = automática, pelo nome). */
+    private String learnedCategory(Long familyId, String productName) {
+        return categories.findByFamilyIdAndProductKey(familyId, TextUtils.normalize(productName))
+                .map(ProductCategory::getCategory)
+                .orElse(null);
+    }
+
+    /**
+     * Lembra a secção escolhida para um produto (null = volta à automática) e aplica-a já
+     * a todos os itens iguais nas listas da família.
+     */
+    private void learnCategory(Family family, String productName, String category) {
+        String key = TextUtils.normalize(productName);
+        var existing = categories.findByFamilyIdAndProductKey(family.getId(), key);
+        if (category == null) {
+            existing.ifPresent(categories::delete);
+        } else if (existing.isPresent()) {
+            existing.get().setCategory(category);
+        } else {
+            categories.save(new ProductCategory(family, key, category));
+        }
+        for (ListItem other : items.findAllByFamily(family.getId())) {
+            if (key.equals(TextUtils.normalize(other.getName()))) {
+                other.setCategory(category);
+            }
+        }
     }
 
     /**
@@ -323,6 +404,7 @@ public class ListService {
         item.setStore(list.getStore() != null ? list.getStore() : store);
         item.setUnitPrice(unitPrice);
         item.setPack(packSize, packUnit);
+        item.setCategory(learnedCategory(list.getFamily().getId(), name));
         item.setChecked(true);
         item.setAddedBy(currentUser.get());
         items.save(item);
@@ -350,6 +432,8 @@ public class ListService {
                 item.lineTotal(),
                 item.getPackSize(),
                 item.getPackUnit(),
+                item.getCategory(),
+                item.isStoreBrand(),
                 estimate != null ? estimate.unitPrice() : null,
                 estimate != null && estimate.fromOtherStore(),
                 addedBy != null ? addedBy.getName() : null,

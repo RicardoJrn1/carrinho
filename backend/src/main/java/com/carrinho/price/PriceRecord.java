@@ -59,6 +59,9 @@ public class PriceRecord {
     @Column(length = 4)
     private String packUnit;
 
+    /** O preço é da marca branca (marca do mercado). Opcional: null = não. */
+    private Boolean storeBrand;
+
     @Column(nullable = false)
     private Instant recordedAt = Instant.now();
 
@@ -66,7 +69,7 @@ public class PriceRecord {
     }
 
     public PriceRecord(Family family, String productKey, String productName, Store store,
-                       BigDecimal unitPrice, String unit, BigDecimal packSize, String packUnit) {
+                       BigDecimal unitPrice, String unit, BigDecimal packSize, String packUnit, boolean storeBrand) {
         this.family = family;
         this.productKey = productKey;
         this.productName = productName;
@@ -75,15 +78,18 @@ public class PriceRecord {
         this.unit = unit;
         this.packSize = packSize;
         this.packUnit = packSize != null ? packUnit : null;
+        this.storeBrand = storeBrand;
     }
 
     /** Atualiza este registo com um preço novo (ex.: corrigir um engano no mesmo dia). */
-    public void update(String productName, BigDecimal unitPrice, String unit, BigDecimal packSize, String packUnit) {
+    public void update(String productName, BigDecimal unitPrice, String unit, BigDecimal packSize, String packUnit,
+                       boolean storeBrand) {
         this.productName = productName;
         this.unitPrice = unitPrice;
         this.unit = unit;
         this.packSize = packSize;
         this.packUnit = packSize != null ? packUnit : null;
+        this.storeBrand = storeBrand;
         this.recordedAt = Instant.now();
     }
 
@@ -96,5 +102,6 @@ public class PriceRecord {
     public String getUnit() { return unit; }
     public BigDecimal getPackSize() { return packSize; }
     public String getPackUnit() { return packUnit; }
+    public boolean isStoreBrand() { return Boolean.TRUE.equals(storeBrand); }
     public Instant getRecordedAt() { return recordedAt; }
 }
