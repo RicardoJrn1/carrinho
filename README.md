@@ -202,8 +202,8 @@ Ao riscar um item, abrem logo os detalhes, para anotar o preço, a secção ou a
 
 ### Itens "sem preferência"
 
-Itens sem mercado escolhido (numa lista 🛒) aparecem **em todas as listas de mercado**, destacados no topo com moldura tracejada e "Sem preferência · lista «…»". Também aparecem nos separadores de mercado de uma lista 🛒.
-- **Tocar no círculo** ("comprar aqui") passa o item para a compra deste mercado: fica riscado, com este mercado, e muda para esta lista. O preço que já tinha mantém-se e fica a ser o preço deste mercado.
+Itens sem mercado escolhido (numa lista 🛒) aparecem **em todas as listas de mercado**, na sua secção (ex.: "Pão" em Padaria), com destaque: moldura tracejada e "Sem preferência · lista «…»". Também aparecem nos separadores de mercado de uma lista 🛒.
+- **Tocar no círculo** ("comprar aqui") transfere o item para este mercado: fica riscado em "No carrinho", muda para esta lista e entra nesta compra. Deixa de aparecer como "sem preferência" nos outros mercados. O preço que já tinha mantém-se e fica a ser o preço deste mercado.
 - **Tocar no nome** abre a lista de onde vem.
 
 ### Marca branca
@@ -215,6 +215,7 @@ Nos detalhes do item → **Marca branca**: o logótipo do mercado aparece ao lad
 - **Procurar ou adicionar…:** mostra em que listas o item já está, em que mercado, e se já está no carrinho.
 - **Adicionar:** escolhe-se o mercado, e o item vai para a lista desse mercado, para uma lista 🛒 ou para uma lista nova. Funciona sem rede se a lista já existir. Avisa se o item já estiver noutra lista.
 - **No carrinho agora:** total dos itens riscados de todas as listas e mercados, com o valor de cada mercado. Cada cartão de lista mostra também o seu total.
+- **Na sacola:** tocar no total abre os itens riscados, por mercado, com o preço de cada um e a lista de onde vêm. Tocar num item abre a lista dele.
 
 ### Partilhar a lista
 

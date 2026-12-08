@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
-import { CircleCheck, ShoppingBag, ShoppingBasket } from "lucide-react";
+import { CircleCheck, ShoppingBag } from "lucide-react";
 import ThemedIcon from "@/components/ui/ThemedIcon";
 import { SECTIONS, sectionOf } from "@/lib/catalog";
 import { formatEuro } from "@/lib/format";
@@ -14,7 +14,7 @@ import ItemRow from "./ItemRow";
  * bySection: arruma os itens por secção da loja (frutas, padaria, talho…), pela ordem em que
  * se percorre o supermercado; os riscados ficam no fim, em "No carrinho".
  * noPreference: itens "sem preferência" (de qualquer lista da família) que podem ser comprados
- *   neste mercado — aparecem destacados no topo; tocar no círculo traz o item para esta compra.
+ *   neste mercado — aparecem na sua secção, com destaque; tocar no círculo traz o item para esta compra.
  */
 export default function StoreGroup({
   store,
@@ -52,50 +52,37 @@ export default function StoreGroup({
     />
   );
 
-  const noPreferenceRows = noPreference.length
-    ? [
-        <SectionTitle key="secao-sem-preferencia" emoji="🧺" icon={ShoppingBasket} name="Sem preferência · pode comprar aqui" />,
-        ...noPreference.map((item) => (
-          <ItemRow
-            key={`sem-preferencia-${item.id}`}
-            item={item}
-            noPreference
-            origin={String(item.listId) !== String(currentListId) ? item.listName : null}
-            onToggle={onTakeHere}
-            onOpen={onOpenNoPreference}
-          />
-        )),
-      ]
-    : [];
+  const renderNoPreference = (item) => (
+    <ItemRow
+      key={`sem-preferencia-${item.id}`}
+      item={item}
+      noPreference
+      origin={String(item.listId) !== String(currentListId) ? item.listName : null}
+      onToggle={onTakeHere}
+      onOpen={onOpenNoPreference}
+    />
+  );
+  // Os "sem preferência" ficam misturados com os do mercado (na sua secção), mas com destaque.
+  const noPreferenceIds = new Set(noPreference.map((i) => i.id));
+  const render = (item) => (noPreferenceIds.has(item.id) ? renderNoPreference(item) : renderItem(item));
 
-  let rows = sorted.map(renderItem);
+  const toBuy = [...sorted.filter((i) => !i.checked), ...noPreference];
+  const inCart = sorted.filter((i) => i.checked);
+  let rows = [...toBuy.map(render), ...inCart.map(renderItem)];
   if (bySection) {
-    const sections = groupBySection(sorted.filter((i) => !i.checked));
-    const inCart = sorted.filter((i) => i.checked);
+    const sections = groupBySection(toBuy);
     // Com uma só secção, os títulos não ajudam: fica a lista simples.
     if (sections.length > 1) {
       rows = [
         ...sections.flatMap(({ section, items: sectionItems }) => [
           <SectionTitle key={`secao-${section.id}`} emoji={section.emoji} icon={section.icon} name={section.name} />,
-          ...sectionItems.map(renderItem),
+          ...sectionItems.map(render),
         ]),
         ...(inCart.length
           ? [<SectionTitle key="secao-carrinho" emoji="✅" icon={CircleCheck} name="No carrinho" />, ...inCart.map(renderItem)]
           : []),
       ];
     }
-  }
-
-  if (noPreferenceRows.length) {
-    // Com itens "sem preferência" à frente, os do mercado também levam título (para separar).
-    const hasTitles = rows.some((r) => String(r.key).startsWith("secao-"));
-    rows = [
-      ...noPreferenceRows,
-      ...(hasTitles || rows.length === 0
-        ? []
-        : [<SectionTitle key="secao-deste-mercado" emoji="🛒" icon={ShoppingBag} name={`Do ${store?.name ?? "mercado"}`} />]),
-      ...rows,
-    ];
   }
 
   return (
