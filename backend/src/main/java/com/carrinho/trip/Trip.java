@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import com.carrinho.family.Family;
+import com.carrinho.group.ListGroup;
 import com.carrinho.store.Store;
 import com.carrinho.user.User;
 
@@ -42,6 +43,11 @@ public class Trip {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "user_id")
     private User user;
+
+    /** Grupo da lista onde se finalizou (ex.: «Viagem»). Nulo em compras antigas ou se o grupo foi apagado. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "group_id")
+    private ListGroup listGroup;
 
     /** O que se pagou: valor das compras + doação. */
     @Column(nullable = false, precision = 12, scale = 2)
@@ -81,6 +87,8 @@ public class Trip {
     public void setStore(Store store) { this.store = store; }
     public User getUser() { return user; }
     public void setUser(User user) { this.user = user; }
+    public ListGroup getListGroup() { return listGroup; }
+    public void setListGroup(ListGroup listGroup) { this.listGroup = listGroup; }
     public BigDecimal getTotal() { return total; }
     public void setTotal(BigDecimal total) { this.total = total; }
     public BigDecimal getItemsTotal() { return itemsTotal; }

@@ -31,6 +31,7 @@ export default function StoreGroup({
   currentListId,
   onTakeHere,
   onOpenNoPreference,
+  highlightId = null,
 }) {
   const totals = computeTotals(items);
   const sorted = [...items].sort((a, b) => Number(a.checked) - Number(b.checked));
@@ -46,6 +47,7 @@ export default function StoreGroup({
       store={storesById?.(item.storeId)}
       showStore={showStoreOnItems}
       brandStore={brandOf(item)}
+      highlighted={highlightId != null && String(item.id) === String(highlightId)}
       onToggle={onToggle}
       onOpen={onOpen}
       onDelete={onDelete}

@@ -12,7 +12,7 @@ import PageHeader from "@/components/layout/PageHeader";
 import StoreBadge from "@/components/stores/StoreBadge";
 import EmptyState from "@/components/ui/EmptyState";
 import { PageLoader } from "@/components/ui/Spinner";
-import { useStats, useStores, useTrips } from "@/hooks/useApi";
+import { useGroups, useStats, useStores, useTrips } from "@/hooks/useApi";
 import { formatEuro, formatShortDate, plural } from "@/lib/format";
 import { findStore } from "@/lib/stores";
 
@@ -20,6 +20,9 @@ export default function HistoryPage() {
   const { data: stats } = useStats();
   const { data: trips } = useTrips();
   const { data: stores = [] } = useStores();
+  const { data: groups = [] } = useGroups();
+  // Com mais de um grupo, cada compra diz de que grupo foi (ex.: «Viagem»).
+  const groupName = (id) => (groups.length > 1 ? groups.find((g) => g.id === id)?.name : null);
   const [openTrip, setOpenTrip] = useState(null);
   const [editingBudget, setEditingBudget] = useState(false);
 
@@ -89,6 +92,7 @@ export default function HistoryPage() {
           <ul className="space-y-2">
             {trips.map((t, i) => {
               const store = findStore(stores, t.storeId);
+              const group = groupName(t.groupId);
               return (
                 <motion.li
                   key={t.id}
@@ -102,7 +106,10 @@ export default function HistoryPage() {
                   >
                     <StoreBadge store={store} size={36} />
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate font-strong">{store.name}</span>
+                      <span className="block truncate font-strong">
+                        {store.name}
+                        {group && <span className="font-meta text-fg-3"> · {group}</span>}
+                      </span>
                       <span className="block text-xs font-meta text-fg-3">
                         {formatShortDate(t.purchasedAt)} · {plural(t.itemCount, "item", "itens")}{t.userName && ` · ${t.userName}`}
                         {t.donation != null && ` · doação ${formatEuro(t.donation)}`}

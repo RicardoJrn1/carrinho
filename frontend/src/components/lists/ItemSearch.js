@@ -3,6 +3,7 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { ChevronRight, Plus, Search, X } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import StoreBadge from "@/components/stores/StoreBadge";
 import { searchCatalog } from "@/lib/catalog";
@@ -12,13 +13,18 @@ import { normalizeName } from "@/lib/text";
 
 const MAX_RESULTS = 8;
 
+/** Endereço que abre a lista do item já nele (a lista desliza até ao item e destaca-o). */
+const itemHref = (item) => `/app/lista/${item.listId}?item=${encodeURIComponent(item.id)}`;
+
 /**
- * "Procurar ou adicionar item" na página inicial:
- *  - mostra se o item já está numa lista, em que mercado e se já está no carrinho;
+ * "Procurar ou adicionar item" na página inicial (só as listas do grupo aberto):
+ *  - mostra se o item já está numa lista, em que mercado e se já está no carrinho; tocar leva logo ao item;
+ *  - Enter: se o item já está numa lista, vai para ele; senão, adiciona;
  *  - "Adicionar" abre o painel para o pôr diretamente num mercado (onAdd(nome)).
  */
 export default function ItemSearch({ openItems = [], stores = [], onAdd }) {
   const [text, setText] = useState("");
+  const router = useRouter();
   const query = normalizeName(text);
 
   const matches = useMemo(() => {
@@ -50,7 +56,11 @@ export default function ItemSearch({ openItems = [], stores = [], onAdd }) {
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          if (text.trim()) add(text.trim());
+          if (!text.trim()) return;
+          // O mesmo item já está numa lista (por comprar primeiro): vai logo para ele.
+          const same = matches.find((i) => i.key === query);
+          if (same) router.push(itemHref(same));
+          else add(text.trim());
         }}
         className="flex items-center gap-2 rounded-card bg-surface p-1.5 pl-4 shadow-soft ring-1 cartoon:ring-2 ring-line focus-within:ring-focus"
       >
@@ -98,7 +108,7 @@ export default function ItemSearch({ openItems = [], stores = [], onAdd }) {
                   const qty = Number(i.quantity) || 1;
                   return (
                     <li key={i.id}>
-                      <Link href={`/app/lista/${i.listId}`} className="flex items-center gap-3 px-4 py-2.5 hover:bg-soft">
+                      <Link href={itemHref(i)} className="flex items-center gap-3 px-4 py-2.5 hover:bg-soft">
                         <StoreBadge store={store} size={30} />
                         <span className="min-w-0 flex-1">
                           <span className={`block truncate font-strong ${i.checked ? "text-fg-3 line-through" : ""}`}>

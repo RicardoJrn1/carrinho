@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -26,4 +27,9 @@ public interface TripRepository extends JpaRepository<Trip, Long> {
             where t.id = :id
             """)
     Optional<Trip> findWithItems(@Param("id") Long id);
+
+    /** O grupo foi apagado: as compras ficam no histórico, sem grupo. */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("update Trip t set t.listGroup = null where t.listGroup.id = :groupId")
+    int clearGroup(@Param("groupId") Long groupId);
 }

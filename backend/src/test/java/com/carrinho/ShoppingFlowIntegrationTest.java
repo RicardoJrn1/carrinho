@@ -707,55 +707,115 @@ class ShoppingFlowIntegrationTest {
                 .compareTo(new java.math.BigDecimal("1.10")) == 0;
     }
 
-    /** Grupos: até 5 listas base com nome, que se podem renomear, substituir e apagar. */
+    @Autowired
+    com.carrinho.list.ShoppingListRepository listRepository;
+
+    @Autowired
+    com.carrinho.group.ListGroupSync listGroupSync;
+
+    /**
+     * Grupos (pastas de listas, ex.: «Casa», «Viagem»): até 5, com nome que se muda; cada um separado
+     * (o item comprado vai para a lista do mercado do mesmo grupo, listas base por grupo); as compras dizem o grupo.
+     */
     @Test
-    void groupsOfSavedLists() throws Exception {
+    void groupsKeepListsSeparate() throws Exception {
         String gil = register("gilberto");
         call(auth(post("/api/families"), gil), "{\"name\":\"Casa G\"}", 200);
-        long pingo = findStore(call(auth(get("/api/stores"), gil), null, 200), "Pingo Doce");
-        long semana = call(auth(post("/api/lists"), gil), "{\"priceMode\":\"OWN\",\"name\":\"Semana\"}", 201)
-                .get("id").asLong();
-        call(auth(post("/api/lists/" + semana + "/items"), gil), "{\"name\":\"Leite\",\"storeId\":" + pingo + "}", 201);
-        call(auth(post("/api/lists/" + semana + "/items"), gil), "{\"name\":\"Pão\"}", 201);
+        long merc = findStore(call(auth(get("/api/stores"), gil), null, 200), "Mercadona");
 
-        JsonNode first = call(auth(post("/api/lists/" + semana + "/save"), gil), "{\"name\":\"Semana\"}", 201);
-        assert first.get("itemCount").asInt() == 2 && first.get("name").asText().equals("Semana");
-        for (int i = 2; i <= 5; i++) {
-            call(auth(post("/api/lists/" + semana + "/save"), gil), "{\"name\":\"G" + i + "\"}", 201);
-        }
-        mvc.perform(auth(post("/api/lists/" + semana + "/save"), gil).contentType(MediaType.APPLICATION_JSON)
+        // Há sempre um grupo: o primeiro chama-se «Casa»
+        JsonNode groups = call(auth(get("/api/groups"), gil), null, 200);
+        assert groups.size() == 1 && groups.get(0).get("name").asText().equals("Casa");
+        long casa = groups.get(0).get("id").asLong();
+
+        // Até 5 grupos
+        long viagem = call(auth(post("/api/groups"), gil), "{\"name\":\"Viagem\"}", 201).get("id").asLong();
+        long g3 = call(auth(post("/api/groups"), gil), "{\"name\":\"G3\"}", 201).get("id").asLong();
+        call(auth(post("/api/groups"), gil), "{\"name\":\"G4\"}", 201);
+        call(auth(post("/api/groups"), gil), "{\"name\":\"G5\"}", 201);
+        mvc.perform(auth(post("/api/groups"), gil).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"name\":\"G6\"}")).andExpect(status().isBadRequest());
-        JsonNode all = call(auth(get("/api/saved-lists"), gil), null, 200);
-        assert all.size() == 5 && all.get(0).get("name").asText().equals("Semana");
+        call(auth(delete("/api/groups/" + g3), gil), null, 204);
+        assert call(auth(get("/api/groups"), gil), null, 200).size() == 4;
 
-        // Renomear e guardar por cima
-        long groupId = first.get("id").asLong();
-        assert call(auth(patch("/api/saved-lists/" + groupId), gil), "{\"name\":\"Compras do mês\"}", 200)
-                .get("name").asText().equals("Compras do mês");
-        call(auth(post("/api/lists/" + semana + "/items"), gil), "{\"name\":\"Ovos\"}", 201);
-        JsonNode replaced = call(auth(post("/api/lists/" + semana + "/save"), gil), "{\"savedListId\":" + groupId + "}", 201);
-        assert replaced.get("itemCount").asInt() == 3 && replaced.get("name").asText().equals("Compras do mês");
+        // Mudar o nome
+        assert call(auth(patch("/api/groups/" + viagem), gil), "{\"name\":\"Viagem Algarve\"}", 200)
+                .get("name").asText().equals("Viagem Algarve");
 
-        // Apagar um deixa criar outro
-        call(auth(delete("/api/saved-lists/" + all.get(4).get("id").asLong()), gil), null, 204);
-        long pd = call(auth(post("/api/lists"), gil),
-                "{\"priceMode\":\"OWN\",\"name\":\"PD\",\"storeId\":" + pingo + "}", 201).get("id").asLong();
-        call(auth(post("/api/lists/" + pd + "/items"), gil), "{\"name\":\"Arroz\"}", 201);
-        long pdGroup = call(auth(post("/api/lists/" + pd + "/save"), gil), "{\"name\":\"Pingo\"}", 201).get("id").asLong();
-        assert call(auth(get("/api/saved-lists"), gil), null, 200).size() == 5;
-
-        // Lista "sem preferência" a partir de um grupo guardado de uma lista de mercado: os itens ficam nesse mercado
-        long geral = call(auth(post("/api/lists"), gil), "{\"name\":\"Geral\",\"savedListId\":" + pdGroup + "}", 201)
+        // Listas em cada grupo (sem groupId vai para o primeiro, a «Casa»)
+        long viagemMerc = call(auth(post("/api/lists"), gil),
+                "{\"name\":\"Mercadona\",\"storeId\":" + merc + ",\"groupId\":" + viagem + "}", 201).get("id").asLong();
+        long viagemGeral = call(auth(post("/api/lists"), gil), "{\"name\":\"Geral\",\"groupId\":" + viagem + "}", 201)
                 .get("id").asLong();
-        JsonNode items = call(auth(get("/api/lists/" + geral), gil), null, 200).get("items");
-        assert items.size() == 1 && items.get(0).get("storeId").asLong() == pingo;
+        JsonNode casaMercDto = call(auth(post("/api/lists"), gil), "{\"name\":\"Mercadona\",\"storeId\":" + merc + "}", 201);
+        long casaMerc = casaMercDto.get("id").asLong();
+        assert casaMercDto.get("groupId").asLong() == casa;
+        assert call(auth(get("/api/lists/" + viagemGeral), gil), null, 200).get("groupId").asLong() == viagem;
 
-        // Outra família não mexe nos grupos
+        // Comprado no Mercadona, na lista geral da Viagem: vai para o Mercadona da Viagem
+        // (mesmo havendo uma lista do Mercadona mais recente na Casa)
+        long protetor = call(auth(post("/api/lists/" + viagemGeral + "/items"), gil),
+                "{\"name\":\"Protetor solar\",\"storeId\":" + merc + "}", 201).get("id").asLong();
+        call(auth(patch("/api/items/" + protetor), gil), "{\"checked\":true}", 200);
+        assert hasItem(viagemMerc, protetor, gil) && !hasItem(casaMerc, protetor, gil);
+
+        // O resumo de itens diz o grupo de cada um
+        for (JsonNode i : call(auth(get("/api/items/open"), gil), null, 200)) {
+            if (i.get("id").asLong() == protetor) {
+                assert i.get("groupId").asLong() == viagem;
+            }
+        }
+
+        // Listas base: uma por grupo e mercado
+        long leite = call(auth(post("/api/lists/" + casaMerc + "/items"), gil), "{\"name\":\"Leite\"}", 201)
+                .get("id").asLong();
+        JsonNode casaBase = call(auth(post("/api/lists/" + casaMerc + "/save"), gil), null, 201);
+        JsonNode viagemBase = call(auth(post("/api/lists/" + viagemMerc + "/save"), gil), null, 201);
+        assert casaBase.get("groupId").asLong() == casa && viagemBase.get("groupId").asLong() == viagem;
+        call(auth(patch("/api/items/" + leite), gil), "{\"quantity\":2}", 200);
+        call(auth(post("/api/lists/" + casaMerc + "/save"), gil), null, 201); // substitui a da Casa
+        assert call(auth(get("/api/saved-lists"), gil), null, 200).size() == 2;
+
+        // A compra fica com o grupo
+        JsonNode trip = call(auth(post("/api/lists/" + viagemMerc + "/checkout"), gil), "{\"storeId\":" + merc + "}", 201);
+        assert trip.get("groupId").asLong() == viagem;
+
+        // Um grupo com listas não se apaga; mudando-as de grupo, já se apaga
+        mvc.perform(auth(delete("/api/groups/" + viagem), gil)).andExpect(status().isBadRequest());
+        // Como o «Editar lista» envia: nome, mercado, preços e grupo juntos (tudo tem de ficar guardado)
+        call(auth(patch("/api/lists/" + viagemMerc), gil),
+                "{\"name\":\"Mercadona\",\"storeId\":" + merc + ",\"priceMode\":\"OWN\",\"groupId\":" + casa + "}", 200);
+        call(auth(delete("/api/lists/" + viagemGeral), gil), null, 204);
+        call(auth(delete("/api/groups/" + viagem), gil), null, 204);
+        JsonNode moved = call(auth(get("/api/lists/" + viagemMerc), gil), null, 200);
+        assert moved.get("groupId").asLong() == casa && moved.get("priceMode").asText().equals("OWN") : moved;
+        JsonNode bases = call(auth(get("/api/saved-lists"), gil), null, 200);
+        assert bases.size() == 1 && bases.get(0).get("groupId").asLong() == casa : "a lista base da Viagem sai com o grupo";
+        assert !call(auth(get("/api/trips"), gil), null, 200).get(0).has("groupId") : "a compra fica, sem grupo";
+
+        // Tem de ficar pelo menos um grupo
+        for (JsonNode g : call(auth(get("/api/groups"), gil), null, 200)) {
+            if (g.get("id").asLong() != casa) {
+                call(auth(delete("/api/groups/" + g.get("id").asLong()), gil), null, 204);
+            }
+        }
+        mvc.perform(auth(delete("/api/groups/" + casa), gil)).andExpect(status().isBadRequest());
+
+        // Listas de antes dos grupos passam para o primeiro grupo no arranque
+        var legacy = listRepository.findById(casaMerc).orElseThrow();
+        legacy.setListGroup(null);
+        listRepository.save(legacy);
+        listGroupSync.run(null);
+        assert call(auth(get("/api/lists/" + casaMerc), gil), null, 200).get("groupId").asLong() == casa;
+
+        // Outra família não mexe nos grupos desta
         String hugo = register("hugo");
         call(auth(post("/api/families"), hugo), "{\"name\":\"Casa H\"}", 200);
-        mvc.perform(auth(patch("/api/saved-lists/" + groupId), hugo).contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(auth(patch("/api/groups/" + casa), hugo).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"name\":\"x\"}")).andExpect(status().isForbidden());
-        mvc.perform(auth(delete("/api/saved-lists/" + groupId), hugo)).andExpect(status().isForbidden());
+        mvc.perform(auth(delete("/api/groups/" + casa), hugo)).andExpect(status().isForbidden());
+        mvc.perform(auth(post("/api/lists"), hugo).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":\"X\",\"groupId\":" + casa + "}")).andExpect(status().isForbidden());
     }
 
     /** Finalizar com o valor do talão (diferente da soma) e com doação; corrigir depois no histórico. */

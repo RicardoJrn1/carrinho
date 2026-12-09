@@ -32,9 +32,9 @@ public final class TripDtos {
                               BigDecimal lineTotal) {
     }
 
-    /** total = o que se pagou (inclui a doação). */
+    /** total = o que se pagou (inclui a doação); groupId = grupo da lista onde se finalizou (nulo nas antigas). */
     public record TripSummaryDto(Long id, Long storeId, String userName, BigDecimal total, BigDecimal donation,
-                                 int itemCount, Instant purchasedAt) {
+                                 int itemCount, Instant purchasedAt, Long groupId) {
     }
 
     /**
@@ -42,7 +42,7 @@ public final class TripDtos {
      * itemsTotal = soma dos preços dos itens (se amount for diferente, foi corrigido à mão).
      */
     public record TripDetailDto(Long id, Long storeId, String userName, BigDecimal total, BigDecimal amount,
-                                BigDecimal itemsTotal, BigDecimal donation, Instant purchasedAt,
+                                BigDecimal itemsTotal, BigDecimal donation, Instant purchasedAt, Long groupId,
                                 List<TripItemDto> items) {
     }
 

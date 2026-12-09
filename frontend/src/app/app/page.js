@@ -7,6 +7,8 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import PageHeader from "@/components/layout/PageHeader";
 import CartSummaryCard, { cartSummary } from "@/components/lists/CartSummaryCard";
+import GroupTabs from "@/components/lists/GroupTabs";
+import GroupsSheet from "@/components/lists/GroupsSheet";
 import ItemSearch from "@/components/lists/ItemSearch";
 import ListCard from "@/components/lists/ListCard";
 import ListFormSheet from "@/components/lists/ListFormSheet";
@@ -18,11 +20,13 @@ import EmptyState from "@/components/ui/EmptyState";
 import { PageLoader } from "@/components/ui/Spinner";
 import { useToast } from "@/components/ui/Toast";
 import { useAuth } from "@/context/AuthContext";
+import { useActiveGroup } from "@/hooks/useActiveGroup";
 import { useFamily, useLists, useOpenItems, useStats, useStores } from "@/hooks/useApi";
 import { api } from "@/lib/api";
 import { budgetStatus, monthName } from "@/lib/budget";
 import { precachePages } from "@/lib/pwa";
 import { capitalize, formatEuro, greeting } from "@/lib/format";
+import { sameGroup } from "@/lib/groups";
 
 export default function ListsPage() {
   const { user } = useAuth();
@@ -33,7 +37,17 @@ export default function ListsPage() {
   const pendingRequests =
     family && family.ownerId === user?.id ? family.members.filter((m) => m.pending).length : 0;
   const [creating, setCreating] = useState(false);
-  const { data: openItems = [] } = useOpenItems();
+  const [managingGroups, setManagingGroups] = useState(false);
+  const { data: allOpenItems = [] } = useOpenItems();
+  // Grupo aberto (ex.: «Casa», «Viagem»): a página mostra só as listas e o carrinho dele.
+  const { groups, groupId, group, setGroupId } = useActiveGroup();
+  const groupLists = useMemo(() => lists?.filter((l) => sameGroup(l.groupId, groupId)), [lists, groupId]);
+  const openItems = useMemo(() => allOpenItems.filter((i) => sameGroup(i.groupId, groupId)), [allOpenItems, groupId]);
+  const listsPerGroup = useMemo(() => {
+    const counts = new Map();
+    for (const l of lists ?? []) counts.set(l.groupId, (counts.get(l.groupId) || 0) + 1);
+    return counts;
+  }, [lists]);
   // Adicionar um item diretamente a um mercado (sem abrir a lista): null = fechado.
   const [quickAdd, setQuickAdd] = useState(null);
   const cart = useMemo(() => cartSummary(openItems, stores), [openItems, stores]);
@@ -48,9 +62,13 @@ export default function ListsPage() {
   const router = useRouter();
   const toast = useToast();
 
-  const createList = async ({ name, storeId, savedListId, priceMode }) => {
+  const createList = async ({ name, storeId, savedListId, priceMode, groupId: listGroupId }) => {
     try {
-      const list = await api("/api/lists", { method: "POST", body: { name, storeId, savedListId, priceMode, emoji: "🛒" } });
+      const list = await api("/api/lists", {
+        method: "POST",
+        body: { name, storeId, savedListId, priceMode, groupId: listGroupId ?? groupId ?? undefined, emoji: "🛒" },
+      });
+      if (list.groupId != null) setGroupId(list.groupId);
       mutate();
       router.push(`/app/lista/${list.id}`);
       return true;
@@ -106,6 +124,16 @@ export default function ListsPage() {
         </motion.div>
       )}
 
+      {groups.length > 0 && (
+        <GroupTabs
+          groups={groups}
+          activeId={groupId}
+          counts={listsPerGroup}
+          onChange={setGroupId}
+          onManage={() => setManagingGroups(true)}
+        />
+      )}
+
       <ItemSearch openItems={openItems} stores={stores} onAdd={(name) => setQuickAdd({ name })} />
 
       <CartSummaryCard summary={cart} />
@@ -156,8 +184,13 @@ export default function ListsPage() {
 
       {isLoading && !lists ? (
         <PageLoader />
-      ) : lists?.length === 0 ? (
-        <EmptyState emoji="📝" icon={ListPlus} title="Ainda não há listas" text="Crie a primeira lista e comece a separar as compras por mercado.">
+      ) : groupLists?.length === 0 ? (
+        <EmptyState
+          emoji="📝"
+          icon={ListPlus}
+          title={groups.length > 1 && group ? `Ainda não há listas em «${group.name}»` : "Ainda não há listas"}
+          text="Crie a primeira lista e comece a separar as compras por mercado."
+        >
           <Button onClick={() => setCreating(true)}>
             <Plus className="h-5 w-5" /> Criar lista
           </Button>
@@ -165,7 +198,7 @@ export default function ListsPage() {
       ) : (
         <ul className="space-y-3">
           <AnimatePresence>
-            {lists?.map((list, i) => (
+            {groupLists?.map((list, i) => (
               <ListCard
                 key={list.id}
                 list={list}
@@ -178,7 +211,7 @@ export default function ListsPage() {
         </ul>
       )}
 
-      {lists?.length > 0 && (
+      {groupLists?.length > 0 && (
         <motion.button
           initial={{ scale: 0 }}
           animate={{ scale: 1 }}
@@ -191,15 +224,22 @@ export default function ListsPage() {
         </motion.button>
       )}
 
-      <ListFormSheet open={creating} onClose={() => setCreating(false)} onSubmit={createList} />
+      <ListFormSheet open={creating} onClose={() => setCreating(false)} onSubmit={createList} groupId={groupId} />
 
       <QuickAddSheet
         open={Boolean(quickAdd)}
         onClose={() => setQuickAdd(null)}
         initialName={quickAdd?.name ?? ""}
-        lists={lists ?? []}
+        lists={groupLists ?? []}
         stores={stores}
         openItems={openItems}
+        groupId={groupId}
+      />
+
+      <GroupsSheet
+        open={managingGroups}
+        onClose={() => setManagingGroups(false)}
+        onCreated={(created) => setGroupId(created.id)}
       />
     </>
   );

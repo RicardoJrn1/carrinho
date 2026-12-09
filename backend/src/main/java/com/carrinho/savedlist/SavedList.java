@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import com.carrinho.family.Family;
+import com.carrinho.group.ListGroup;
 import com.carrinho.store.Store;
 import com.carrinho.user.User;
 
@@ -22,10 +23,9 @@ import jakarta.persistence.OrderBy;
 import jakarta.persistence.Table;
 
 /**
- * Grupo: uma "lista base" guardada pela família, com nome (ex.: «Semana», «Mês», «Churrasco»).
- * Cada família tem até {@link SavedListService#MAX_GROUPS}. Guardar uma lista num grupo substitui
- * os itens dele (vale sempre a última). Ao criar uma lista nova, pode começar-se com os itens de um grupo.
- * store = mercado da lista de onde foi guardado (null = "sem preferência").
+ * "Lista base" de um grupo para um mercado (ou "sem preferência" quando store == null).
+ * Há uma por grupo e mercado: guardar outra vez substitui os itens (vale sempre a última).
+ * Ao criar uma lista nova nesse grupo e mercado, a app oferece começar com estes itens.
  */
 @Entity
 @Table(name = "saved_list")
@@ -39,11 +39,16 @@ public class SavedList {
     @JoinColumn(name = "family_id", nullable = false)
     private Family family;
 
+    /** Grupo da lista base. Só fica nulo nas antigas, até ao arranque (ListGroupSync). */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "group_id")
+    private ListGroup listGroup;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "store_id")
     private Store store;
 
-    /** Nome do grupo (pode mudar-se). */
+    /** Nome da lista de onde foi guardada (para mostrar). */
     @Column(nullable = false, length = 80)
     private String name;
 
@@ -71,6 +76,8 @@ public class SavedList {
     public Long getId() { return id; }
     public Family getFamily() { return family; }
     public void setFamily(Family family) { this.family = family; }
+    public ListGroup getListGroup() { return listGroup; }
+    public void setListGroup(ListGroup listGroup) { this.listGroup = listGroup; }
     public Store getStore() { return store; }
     public void setStore(Store store) { this.store = store; }
     public String getName() { return name; }

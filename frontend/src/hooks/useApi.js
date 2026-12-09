@@ -15,7 +15,10 @@ export const useStores = () => useSWR("/api/stores", fetcher, { revalidateOnFocu
 
 export const useLists = () => useSWR("/api/lists", fetcher, LIVE);
 
-/** Resumo dos itens em todas as listas da família (para o aviso de item noutro mercado). */
+/**
+ * Resumo dos itens em todas as listas da família, com o grupo de cada um (groupId):
+ * filtre com sameGroup (lib/groups.js) — cada grupo é separado.
+ */
 export const OPEN_ITEMS_KEY = "/api/items/open";
 export const useOpenItems = () => useSWR(OPEN_ITEMS_KEY, fetcher, { refreshInterval: 10000, revalidateOnFocus: true });
 
@@ -23,7 +26,11 @@ export const useList = (id) => useSWR(id ? `/api/lists/${id}` : null, fetcher, L
 
 export const useStats = () => useSWR("/api/stats", fetcher);
 
-/** Grupos (listas base guardadas, com nome; até 5). */
+/** Grupos de listas (ex.: «Casa», «Viagem»), até 5; há sempre pelo menos um. Ver lib/groups.js. */
+export const GROUPS_KEY = "/api/groups";
+export const useGroups = () => useSWR(GROUPS_KEY, fetcher, { revalidateOnFocus: true });
+
+/** Listas base: uma por grupo e mercado, para começar listas novas com os mesmos itens. */
 export const SAVED_LISTS_KEY = "/api/saved-lists";
 export const useSavedLists = () => useSWR(SAVED_LISTS_KEY, fetcher);
 

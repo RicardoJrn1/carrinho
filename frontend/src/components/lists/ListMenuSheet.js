@@ -6,7 +6,7 @@ import BottomSheet from "@/components/ui/BottomSheet";
 import Button from "@/components/ui/Button";
 
 /**
- * Opções da lista: partilhar, agrupar por secção, editar, guardar num grupo, eliminar (com confirmação).
+ * Opções da lista: partilhar, agrupar por secção, editar, guardar como lista base, eliminar (com confirmação).
  * bySection / onToggleSection: arrumar os itens por secção da loja (preferência deste dispositivo).
  * openOnAdd / onToggleOpenOnAdd: abrir os detalhes do item logo ao adicioná-lo (idem).
  */
@@ -51,10 +51,10 @@ export default function ListMenuSheet({
         />
 
         <Button variant="soft" className="w-full justify-start" onClick={onRename}>
-          <Pencil className="h-5 w-5" /> Editar nome e ícone
+          <Pencil className="h-5 w-5" /> Editar lista (nome, ícone, grupo, preços)
         </Button>
         <Button variant="soft" className="w-full justify-start" onClick={onSaveTemplate}>
-          <Bookmark className="h-5 w-5" /> Guardar num grupo…
+          <Bookmark className="h-5 w-5" /> Guardar como lista base
         </Button>
         {confirming ? (
           <div className="rounded-control bg-danger-soft p-4">

@@ -21,7 +21,7 @@ const MOVE_TOLERANCE_PX = 10;
  * noPreference: item "sem preferência" (de qualquer mercado) mostrado numa lista de mercado — fica
  *   destacado; origin = de que lista vem (se for de outra).
  */
-export default function ItemRow({ item, store, showStore, brandStore, noPreference, origin, onToggle, onOpen, onDelete }) {
+export default function ItemRow({ item, store, showStore, brandStore, noPreference, origin, highlighted, onToggle, onOpen, onDelete }) {
   const qty = Number(item.quantity) || 1;
   const pack = formatPack(item.packSize, item.packUnit);
   const showQty = qty !== 1 || item.unit || pack;
@@ -70,6 +70,7 @@ export default function ItemRow({ item, store, showStore, brandStore, noPreferen
   return (
     <motion.li
       ref={rowRef}
+      data-item-id={noPreference ? undefined : item.id}
       layout
       initial={{ opacity: 0, y: 10, scale: 0.98 }}
       // Esbatido enquanto não chega ao servidor (ex.: adicionado sem rede); pode-se usar na mesma.
@@ -94,7 +95,9 @@ export default function ItemRow({ item, store, showStore, brandStore, noPreferen
         ${
           deleting
             ? "bg-danger-soft ring-1 ring-danger/40"
-            : noPreference
+            : highlighted
+              ? "bg-highlight shadow-soft ring-2 ring-focus" // vindo da pesquisa: «é este»
+              : noPreference
               ? "border-2 border-dashed border-warning/60 bg-warning-soft/60"
               : item.checked
                 ? "bg-subtle/60"

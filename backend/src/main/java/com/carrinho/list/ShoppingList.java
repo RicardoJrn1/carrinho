@@ -3,6 +3,7 @@ package com.carrinho.list;
 import java.time.Instant;
 
 import com.carrinho.family.Family;
+import com.carrinho.group.ListGroup;
 import com.carrinho.store.Store;
 
 import jakarta.persistence.Column;
@@ -39,6 +40,11 @@ public class ShoppingList {
     @JoinColumn(name = "store_id")
     private Store store;
 
+    /** Grupo onde a lista está (ex.: «Casa», «Viagem»). Só fica nulo em listas antigas, até ao arranque (ListGroupSync). */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "group_id")
+    private ListGroup listGroup;
+
     /**
      * Preços da lista: "ESTIMATED" (preços estimados, de todos) ou "OWN" (os da casa).
      * Nulo = estimados (listas antigas). Ver {@link com.carrinho.price.PriceMode}.
@@ -58,6 +64,8 @@ public class ShoppingList {
     public void setEmoji(String emoji) { this.emoji = emoji; }
     public Store getStore() { return store; }
     public void setStore(Store store) { this.store = store; }
+    public ListGroup getListGroup() { return listGroup; }
+    public void setListGroup(ListGroup listGroup) { this.listGroup = listGroup; }
     public String getPriceMode() { return priceMode; }
     public void setPriceMode(String priceMode) { this.priceMode = priceMode; }
     public Instant getCreatedAt() { return createdAt; }

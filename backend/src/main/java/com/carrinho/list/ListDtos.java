@@ -25,16 +25,18 @@ public final class ListDtos {
 
     /**
      * storeId opcional: lista só desse mercado (o ícone passa a ser o logótipo).
-     * savedListId opcional: começa com os itens de um grupo (lista base guardada).
+     * savedListId opcional: começa com os itens de uma lista base.
      * priceMode opcional: "ESTIMATED" (predefinido) ou "OWN".
+     * groupId opcional: grupo da lista (predefinido: o primeiro grupo da família).
      */
     public record CreateListRequest(@NotBlank @Size(max = 80) String name, @Size(max = 8) String emoji, Long storeId,
-                                    Long savedListId, @Pattern(regexp = PRICE_MODE) String priceMode) {
+                                    Long savedListId, @Pattern(regexp = PRICE_MODE) String priceMode, Long groupId) {
     }
 
-    /** Campos nulos não mudam; clearStore = true volta ao ícone genérico. */
+    /** Campos nulos não mudam; clearStore = true volta ao ícone genérico; groupId muda a lista de grupo. */
     public record UpdateListRequest(@Size(max = 80) String name, @Size(max = 8) String emoji, Long storeId,
-                                    Boolean clearStore, @Pattern(regexp = PRICE_MODE) String priceMode) {
+                                    Boolean clearStore, @Pattern(regexp = PRICE_MODE) String priceMode,
+                                    Long groupId) {
     }
 
     public record CreateItemRequest(
@@ -78,9 +80,9 @@ public final class ListDtos {
 
     // ---------- Respostas ----------
 
-    /** priceMode: "ESTIMATED" ou "OWN". */
+    /** priceMode: "ESTIMATED" ou "OWN"; groupId: grupo onde a lista está. */
     public record ListSummaryDto(Long id, String name, String emoji, Long storeId, long itemCount,
-                                 long checkedCount, Instant createdAt, String priceMode) {
+                                 long checkedCount, Instant createdAt, String priceMode, Long groupId) {
     }
 
     public record ItemDto(
@@ -106,13 +108,14 @@ public final class ListDtos {
     /**
      * Resumo de um item que está numa lista da família (ainda não comprado/finalizado).
      * key = nome normalizado (sem acentos/maiúsculas), para detetar o mesmo produto noutro mercado.
+     * groupId = grupo da lista do item (a app só junta itens do mesmo grupo).
      */
     public record OpenItemDto(Long id, String name, String key, BigDecimal quantity, String unit, Long storeId,
                               boolean checked, Long listId, String listName, BigDecimal unitPrice,
-                              BigDecimal lineTotal, String category, boolean storeBrand) {
+                              BigDecimal lineTotal, String category, boolean storeBrand, Long groupId) {
     }
 
-    public record ListDetailDto(Long id, String name, String emoji, Long storeId, String priceMode,
+    public record ListDetailDto(Long id, String name, String emoji, Long storeId, String priceMode, Long groupId,
                                 List<ItemDto> items) {
     }
 }

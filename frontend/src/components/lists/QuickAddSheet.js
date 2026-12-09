@@ -21,8 +21,9 @@ const NEW_LIST = "nova";
 /**
  * Adicionar um item a partir da página inicial, sem abrir a lista: escolhe-se o mercado e o item
  * vai para a lista desse mercado (ou para uma lista "sem preferência", ou para uma lista nova).
+ * lists e openItems já vêm só do grupo aberto (groupId), onde fica também uma lista nova.
  */
-export default function QuickAddSheet({ open, onClose, initialName = "", lists = [], stores = [], openItems = [] }) {
+export default function QuickAddSheet({ open, onClose, initialName = "", lists = [], stores = [], openItems = [], groupId = null }) {
   const [text, setText] = useState("");
   const [storeId, setStoreId] = useState(null);
   const [listChoice, setListChoice] = useState(null);
@@ -64,7 +65,7 @@ export default function QuickAddSheet({ open, onClose, initialName = "", lists =
       if (target === NEW_LIST) {
         const created = await api("/api/lists", {
           method: "POST",
-          body: { name: newListName, storeId: storeId ?? undefined, emoji: "🛒" },
+          body: { name: newListName, storeId: storeId ?? undefined, groupId: groupId ?? undefined, emoji: "🛒" },
         });
         listId = created.id;
         listName = created.name;

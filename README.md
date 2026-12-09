@@ -71,7 +71,8 @@ family/    Família/casa, código de convite, membros
 store/     Mercados (globais + personalizados por família)
 list/      Listas e itens (adicionar, riscar, mover de mercado, preço)
 trip/      "Finalizar compra": histórico de compras e estatísticas de gastos
-savedlist/ Grupos: listas base com nome (até 5 por casa) para começar listas novas
+group/     Grupos de listas (ex.: «Casa», «Viagem»), até 5 por casa; ListGroupSync põe as listas antigas em «Casa»
+savedlist/ Listas base: uma por grupo e mercado, para começar listas novas com os mesmos itens
 price/     Preços da casa (histórico), preços estimados (de todos) e comparação entre mercados
 config/    Segurança, CORS, propriedades, mercados pré-carregados (StoreSeeder)
 common/    Erros da API, utilizador atual, utilitários de texto
@@ -103,9 +104,9 @@ components/
   history/    Cartões de estatísticas e talão
   auth/       Formulário de login/registo
 
-hooks/        useApi (leitura de dados via SWR) · useListActions (ações com atualização otimista)
+hooks/        useApi (leitura de dados via SWR) · useListActions (ações com atualização otimista) · useActiveGroup (grupo aberto)
 context/      AuthContext (sessão do utilizador)
-lib/          api.js (cliente HTTP) · format.js (euros, datas) · totals.js (cálculos da calculadora) · stores.js
+lib/          api.js (cliente HTTP) · format.js (euros, datas) · totals.js (cálculos da calculadora) · stores.js · groups.js (grupo aberto, sameGroup)
 ```
 
 **Temas (Moderno, Moderno escuro, Cartoon):** escolhidos em Família → Aparência e guardados no dispositivo.
@@ -133,8 +134,10 @@ Todas as rotas (exceto `/api/auth/*`) exigem `Authorization: Bearer <token>`.
 | PUT | `/api/families/me/budget` | Qualquer membro: orçamento mensal (`{ monthlyBudget }`; `null`/0 tira) |
 | POST/DELETE | `/api/families/members/{id}/approve`, `/api/families/members/{id}` | Só o responsável: aprovar / recusar ou remover membro |
 | GET/POST | `/api/stores` | Mercados visíveis / criar mercado da família |
-| GET/POST | `/api/lists` | Listas da família / criar (`priceMode`: `ESTIMATED` ou `OWN`) |
-| GET/PATCH/DELETE | `/api/lists/{id}` | Detalhe (itens com estimativa de preço) / renomear ou mudar `priceMode` / eliminar |
+| GET/POST | `/api/groups` | Grupos da casa com o número de listas (cria «Casa» se não houver nenhum) / criar (`{ name }`, até 5) |
+| PATCH/DELETE | `/api/groups/{id}` | Mudar o nome (`{ name }`) / apagar (só sem listas e se não for o último; as listas base dele saem com ele, as compras ficam sem grupo) |
+| GET/POST | `/api/lists` | Listas da família (cada uma com `groupId`) / criar (`priceMode`: `ESTIMATED` ou `OWN`; `groupId`, por omissão o primeiro grupo) |
+| GET/PATCH/DELETE | `/api/lists/{id}` | Detalhe (itens com estimativa de preço) / renomear, mudar `priceMode` ou mudar de grupo (`groupId`) / eliminar |
 | POST | `/api/lists/{id}/items` | Adicionar item |
 | PATCH/DELETE | `/api/items/{id}` | Editar (riscar, preço, quantidade, mercado, `category`/`clearCategory`, `storeBrand`, `listId` para passar a outra lista) / remover. Numa lista "sem preferência", um item riscado com mercado passa para a lista desse mercado |
 | POST | `/api/lists/{id}/checkout` | Finalizar compra num mercado (`{ storeId, amount?, donation? }`: valor do talão corrigido e doação) |
@@ -144,10 +147,9 @@ Todas as rotas (exceto `/api/auth/*`) exigem `Authorization: Bearer <token>`.
 | GET | `/api/stats` | Gastos do mês, últimos 6 meses (`months`), orçamento, por mercado e previsão da próxima ida |
 | GET | `/api/prices?q=&source=` | Último preço de cada produto em cada mercado (`source`: `own` = da casa, `estimated` = estimados, `mixed`) |
 | GET | `/api/prices/settings` | Se o utilizador gere os preços estimados, e quem os gere |
-| GET | `/api/items/open` | Resumo dos itens em todas as listas da família (aviso de item noutro mercado) |
-| POST | `/api/lists/{id}/save` | Guarda a lista num grupo (`{ savedListId }` substitui os itens dele; `{ name }` cria um grupo novo) |
-| GET | `/api/saved-lists` | Grupos; ao criar uma lista use `savedListId` para copiar os itens |
-| PATCH/DELETE | `/api/saved-lists/{id}` | Mudar o nome de um grupo (`{ name }`) / apagá-lo |
+| GET | `/api/items/open` | Resumo dos itens em todas as listas da família, com o `groupId` de cada um (o frontend filtra pelo grupo) |
+| POST | `/api/lists/{id}/save` | Guarda a lista como lista base do grupo e do mercado dela (sem corpo; substitui a anterior) |
+| GET | `/api/saved-lists` | Listas base (`groupId`, `storeId`); ao criar uma lista use `savedListId` para copiar os itens |
 
 ### Tipos de lista
 
@@ -156,7 +158,7 @@ Todas as rotas (exceto `/api/auth/*`) exigem `Authorization: Bearer <token>`.
 
 ### Item repetido noutro mercado
 
-Ao adicionar um produto que já está numa lista da família (ex.: «Arroz» no Pingo Doce e agora no Continente), aparece um aviso (`components/items/DuplicateSheet.js`) com:
+Ao adicionar um produto que já está noutra lista do mesmo grupo (ex.: «Arroz» no Pingo Doce e agora no Continente), aparece um aviso (`components/items/DuplicateSheet.js`) com:
 - onde já está e em que quantidade;
 - o último preço pago em cada mercado e quanto se poupa no mais barato;
 - **Mover** (tira do outro mercado e adiciona aqui, com o nome e a quantidade que tinha), **Ficar nos dois mercados** ou **Cancelar** (o texto fica no campo).
@@ -169,13 +171,23 @@ Na barra de adicionar há um botão de grelha que abre o catálogo de essenciais
 
 Para acrescentar ou mudar itens, edite `frontend/src/lib/catalog.js`. Os sinónimos servem só para a pesquisa: "macarrão" encontra as massas e "presunto" encontra o fiambre.
 
-### Grupos (listas base com nome)
+### Grupos de listas
 
-Até **5 grupos por casa** (ex.: «Semana», «Mês», «Churrasco»), cada um com os seus itens.
-- **Guardar:** no menu ⋯ de uma lista → **Guardar num grupo…**. Escolhe-se um grupo (os itens dele são substituídos pelos da lista) ou **Novo grupo**, com nome. Por omissão vem escolhido o último grupo guardado do mesmo mercado.
-- **Usar:** ao criar uma lista, em **Começar com** escolhe-se "Lista vazia" ou um grupo. Os itens são copiados por marcar, com o preço de cada um nesse mercado.
-- **Mudar o nome e apagar:** no próprio ecrã de guardar, ou em Família → **Grupos**. Apagar um grupo não mexe nas listas já criadas.
-- Código: `savedlist/SavedListService.java` (limite `MAX_GROUPS`) e `components/lists/GroupsSheet.js`.
+Os grupos são pastas de listas (ex.: «Casa», «Viagem»). Cada lista está num grupo. Há até **5 grupos por casa** e sempre pelo menos um.
+- **Na página inicial:** separadores com o nome e o número de listas de cada grupo. A página mostra só as listas, a pesquisa e o carrinho do grupo aberto. O grupo aberto fica guardado no dispositivo, e abrir uma lista abre o grupo dela.
+- **Gerir:** botão **Grupos**, ao lado dos separadores (ou Família → **Grupos**): criar, mudar o nome e apagar. Só se apaga um grupo sem listas, e nunca o último. As compras feitas nele ficam no histórico.
+- **Mudar uma lista de grupo:** ⋯ → **Editar lista** → **Grupo**. Os itens vão com a lista.
+- **Cada grupo é separado:** os itens "sem preferência", o aviso de item repetido, a passagem automática para a lista do mercado e o total do carrinho só contam listas do mesmo grupo.
+- **Gastos:** continuam todos juntos. No histórico, cada compra mostra o grupo (quando há mais de um).
+- **Listas antigas:** no arranque, `group/ListGroupSync.java` põe as listas e as listas base sem grupo no grupo «Casa».
+- Código: `group/GroupService.java` (limite `MAX_GROUPS`), `lib/groups.js`, `hooks/useActiveGroup.js`, `components/lists/GroupTabs.js` e `GroupsSheet.js`.
+
+### Lista base
+
+Cada grupo tem **uma lista base por mercado** (ex.: a compra habitual do Pingo Doce na «Casa»).
+- **Guardar:** ⋯ → **Guardar como lista base**. Substitui a lista base anterior desse grupo e mercado.
+- **Usar:** ao criar uma lista desse mercado nesse grupo, aparece **Começar com**: "Lista base" (os itens são copiados por marcar, com o preço de cada um nesse mercado) ou "Lista vazia".
+- Código: `savedlist/SavedListService.java` e `components/lists/ListFormSheet.js`.
 
 ### Preços: estimados ou os nossos
 
@@ -189,7 +201,7 @@ Ao criar uma lista (ou em ⋯ → Editar lista) escolhe-se **Preços**:
 - A página Preços tem dois separadores: **Estimados** e **Da casa**.
 
 Em qualquer dos modos:
-- Ao adicionar o produto nesse mercado (à mão, pelos essenciais ou por um grupo), o item já vem com o preço. Se o preço era ao kg, a unidade também vem.
+- Ao adicionar o produto nesse mercado (à mão, pelos essenciais ou pela lista base), o item já vem com o preço. Se o preço era ao kg, a unidade também vem.
 - Ao mudar um item de mercado, passa a ter o preço do mercado novo; se não houver, mostra a estimativa "~".
 - Nos preços da casa, corrigir o preço no mesmo dia substitui o anterior. Num outro dia, cria um registo novo, e o histórico fica na página Preços.
 - Ao guardar um preço, se outro mercado foi mais barato da última vez, aparece o aviso **"Há mais barato"**, com a opção **Guardar mesmo assim**.
@@ -234,7 +246,7 @@ Desliga-se em ⋯ → **Abrir detalhes ao adicionar** (preferência de cada tele
 Itens sem mercado escolhido (numa lista 🛒) aparecem **em todas as listas de mercado**, na sua secção (ex.: "Pão" em Padaria), com destaque: moldura tracejada e "Sem preferência · lista «…»". Também aparecem nos separadores de mercado de uma lista 🛒.
 - **Tocar no círculo** ("comprar aqui") transfere o item para este mercado: fica riscado em "No carrinho", muda para esta lista e entra nesta compra. Deixa de aparecer como "sem preferência" nos outros mercados. O preço que já tinha mantém-se e fica a ser o preço deste mercado.
 - **Tocar no nome** abre a lista de onde vem.
-- **Comprado num mercado, numa lista 🛒:** ao riscar um item com mercado escolhido (ex.: Mercadona), ele passa sozinho para a lista mais recente desse mercado, se houver. Aparece o aviso «X passou para a lista Y», com **Abrir**. Assim, no total da página inicial, cada mercado aparece uma só vez. Se não houver lista desse mercado, o item fica onde está.
+- **Comprado num mercado, numa lista 🛒:** ao riscar um item com mercado escolhido (ex.: Mercadona), ele passa sozinho para a lista mais recente desse mercado no mesmo grupo, se houver. Aparece o aviso «X passou para a lista Y», com **Abrir**. Assim, no total da página inicial, cada mercado aparece uma só vez. Se não houver lista desse mercado, o item fica onde está.
 
 ### Marca branca
 
@@ -242,9 +254,9 @@ Nos detalhes do item → **Marca branca**: o logótipo do mercado aparece ao lad
 
 ### Página inicial: procurar, adicionar e total do carrinho
 
-- **Procurar ou adicionar…:** mostra em que listas o item já está, em que mercado, e se já está no carrinho.
+- **Procurar ou adicionar…:** mostra em que listas do grupo o item já está, em que mercado, e se já está no carrinho. Tocar num resultado (ou Enter com o nome exato) abre a lista já no item: a lista desliza até ele e destaca-o por uns segundos.
 - **Adicionar:** escolhe-se o mercado, e o item vai para a lista desse mercado, para uma lista 🛒 ou para uma lista nova. Funciona sem rede se a lista já existir. Avisa se o item já estiver noutra lista.
-- **No carrinho agora:** total dos itens riscados de todas as listas e mercados, com o valor de cada mercado. Cada cartão de lista mostra também o seu total.
+- **No carrinho agora:** total dos itens riscados de todas as listas do grupo, com o valor de cada mercado. Cada cartão de lista mostra também o seu total.
 - **Na sacola:** tocar no total abre os itens riscados, por mercado, com o preço de cada um e a lista de onde vêm. Tocar num item abre a lista dele.
 
 ### Partilhar a lista

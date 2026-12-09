@@ -1,7 +1,7 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { Bookmark, ChevronRight, Copy, LogOut, Pencil, Plus, Share2, UserMinus } from "lucide-react";
+import { ChevronRight, FolderOpen, Copy, LogOut, Pencil, Plus, Share2, UserMinus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useSWRConfig } from "swr";
@@ -9,7 +9,7 @@ import PageHeader from "@/components/layout/PageHeader";
 import ThemePicker from "@/components/settings/ThemePicker";
 import MembersCard from "@/components/family/MembersCard";
 import RenameFamilySheet from "@/components/family/RenameFamilySheet";
-import GroupsSheet, { MAX_GROUPS } from "@/components/lists/GroupsSheet";
+import GroupsSheet from "@/components/lists/GroupsSheet";
 import NewStoreSheet from "@/components/stores/NewStoreSheet";
 import StoreBadge from "@/components/stores/StoreBadge";
 import Button from "@/components/ui/Button";
@@ -17,8 +17,9 @@ import Card from "@/components/ui/Card";
 import { PageLoader } from "@/components/ui/Spinner";
 import { useToast } from "@/components/ui/Toast";
 import { useAuth } from "@/context/AuthContext";
-import { useFamily, useSavedLists, useStores } from "@/hooks/useApi";
+import { useFamily, useGroups, useStores } from "@/hooks/useApi";
 import { api } from "@/lib/api";
+import { MAX_GROUPS } from "@/lib/groups";
 
 export default function FamilyPage() {
   const { user, logout, setUser, reloadUser } = useAuth();
@@ -27,7 +28,7 @@ export default function FamilyPage() {
   const { mutate } = useSWRConfig();
   const [creatingStore, setCreatingStore] = useState(false);
   const [groupsOpen, setGroupsOpen] = useState(false);
-  const { data: groups = [] } = useSavedLists();
+  const { data: groups = [] } = useGroups();
   const [confirmLeave, setConfirmLeave] = useState(false);
   const [renaming, setRenaming] = useState(false);
   const router = useRouter();
@@ -160,13 +161,13 @@ export default function FamilyPage() {
 
       <Card className="mb-4">
         <button type="button" onClick={() => setGroupsOpen(true)} className="flex w-full items-center gap-3 text-left">
-          <Bookmark className="h-5 w-5 shrink-0" />
+          <FolderOpen className="h-5 w-5 shrink-0" />
           <span className="min-w-0 flex-1">
             <span className="block heading text-lg">Grupos</span>
             <span className="block truncate text-sm text-fg-3">
               {groups.length
                 ? `${groups.map((g) => g.name).join(", ")} · ${groups.length} de ${MAX_GROUPS}`
-                : `Listas base com nome, até ${MAX_GROUPS}`}
+                : `Pastas de listas (ex.: Casa, Viagem), até ${MAX_GROUPS}`}
             </span>
           </span>
           <ChevronRight className="h-4 w-4 shrink-0 text-fg-3" />

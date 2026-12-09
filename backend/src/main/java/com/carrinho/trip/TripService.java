@@ -74,6 +74,7 @@ public class TripService {
         trip.setFamily(list.getFamily());
         trip.setStore(store);
         trip.setUser(user);
+        trip.setListGroup(list.getListGroup());
 
         BigDecimal itemsTotal = BigDecimal.ZERO;
         for (ListItem item : bought) {
@@ -137,7 +138,7 @@ public class TripService {
         return trips.findByFamilyLatestFirst(currentUser.familyId()).stream()
                 .filter(t -> storeId == null || (t.getStore() != null && storeId.equals(t.getStore().getId())))
                 .map(t -> new TripSummaryDto(t.getId(), storeIdOf(t), userNameOf(t), t.getTotal(), t.getDonation(),
-                        t.getItemCount(), t.getPurchasedAt()))
+                        t.getItemCount(), t.getPurchasedAt(), groupIdOf(t)))
                 .toList();
     }
 
@@ -215,11 +216,15 @@ public class TripService {
                 .toList();
         BigDecimal itemsTotal = trip.getItemsTotal() != null ? trip.getItemsTotal() : trip.getAmount();
         return new TripDetailDto(trip.getId(), storeIdOf(trip), userNameOf(trip), trip.getTotal(), trip.getAmount(),
-                itemsTotal, trip.getDonation(), trip.getPurchasedAt(), items);
+                itemsTotal, trip.getDonation(), trip.getPurchasedAt(), groupIdOf(trip), items);
     }
 
     private static Long storeIdOf(Trip trip) {
         return trip.getStore() != null ? trip.getStore().getId() : null;
+    }
+
+    private static Long groupIdOf(Trip trip) {
+        return trip.getListGroup() != null ? trip.getListGroup().getId() : null;
     }
 
     private static String userNameOf(Trip trip) {

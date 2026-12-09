@@ -15,6 +15,8 @@ import com.carrinho.common.ApiException;
 import com.carrinho.common.CurrentUser;
 import com.carrinho.common.TextUtils;
 import com.carrinho.family.Family;
+import com.carrinho.group.GroupService;
+import com.carrinho.group.ListGroup;
 import com.carrinho.list.ListDtos.CreateItemRequest;
 import com.carrinho.list.ListDtos.CreateListRequest;
 import com.carrinho.list.ListDtos.ItemDto;
@@ -43,17 +45,19 @@ public class ListService {
     private final PriceService priceService;
     private final SavedListRepository savedLists;
     private final ProductCategoryRepository categories;
+    private final GroupService groupService;
     private final CurrentUser currentUser;
 
     public ListService(ShoppingListRepository lists, ListItemRepository items, StoreRepository stores,
                        PriceService priceService, SavedListRepository savedLists,
-                       ProductCategoryRepository categories, CurrentUser currentUser) {
+                       ProductCategoryRepository categories, GroupService groupService, CurrentUser currentUser) {
         this.lists = lists;
         this.items = items;
         this.stores = stores;
         this.priceService = priceService;
         this.savedLists = savedLists;
         this.categories = categories;
+        this.groupService = groupService;
         this.currentUser = currentUser;
     }
 
@@ -70,12 +74,15 @@ public class ListService {
                 .map(l -> {
                     long[] c = counts.getOrDefault(l.getId(), new long[]{0, 0});
                     return new ListSummaryDto(l.getId(), l.getName(), l.getEmoji(), storeIdOf(l), c[0], c[1],
-                            l.getCreatedAt(), PriceMode.of(l).name());
+                            l.getCreatedAt(), PriceMode.of(l).name(), groupIdOf(l));
                 })
                 .toList();
     }
 
-    /** Todos os itens nas listas da família (para avisar quando um produto já está noutro mercado). */
+    /**
+     * Todos os itens nas listas da família, com o grupo de cada um: a app só junta os do mesmo grupo
+     * (avisar quando um produto já está noutro mercado, itens "sem preferência", total do carrinho).
+     */
     @Transactional(readOnly = true)
     public List<OpenItemDto> openItems() {
         return items.findAllByFamily(currentUser.familyId()).stream()
@@ -92,7 +99,8 @@ public class ListService {
                         i.getUnitPrice(),
                         i.lineTotal(),
                         i.getCategory(),
-                        i.isStoreBrand()))
+                        i.isStoreBrand(),
+                        groupIdOf(i.getList())))
                 .toList();
     }
 
@@ -104,13 +112,16 @@ public class ListService {
         list.setEmoji(request.emoji());
         list.setStore(request.storeId() != null ? requireStore(request.storeId()) : null);
         list.setPriceMode(request.priceMode() != null ? request.priceMode() : PriceMode.ESTIMATED.name());
+        // Sem grupo indicado (versões antigas da app): o primeiro grupo da família.
+        list.setListGroup(request.groupId() != null ? groupService.require(request.groupId())
+                : groupService.defaultFor(list.getFamily()));
         lists.save(list);
         int copied = request.savedListId() != null ? copySavedItems(list, request.savedListId()) : 0;
         return new ListSummaryDto(list.getId(), list.getName(), list.getEmoji(), storeIdOf(list), copied, 0,
-                list.getCreatedAt(), PriceMode.of(list).name());
+                list.getCreatedAt(), PriceMode.of(list).name(), groupIdOf(list));
     }
 
-    /** Copia os itens de um grupo (lista base guardada) para a lista nova (por marcar, com o preço do mercado). */
+    /** Copia os itens de uma lista base para a lista nova (por marcar, com o preço do mercado). */
     private int copySavedItems(ShoppingList list, Long savedListId) {
         SavedList saved = savedLists.findById(savedListId).orElseThrow(() -> ApiException.notFound("Lista guardada"));
         assertSameFamily(saved.getFamily());
@@ -123,7 +134,7 @@ public class ListService {
             item.setQuantity(s.getQuantity());
             item.setUnit(s.getUnit());
             // Lista de um mercado → esse mercado; "sem preferência" → o mercado guardado de cada item
-            // (ou, se o grupo foi guardado de uma lista de um mercado, esse mercado).
+            // (ou, se a lista base foi guardada de uma lista de um mercado, esse mercado).
             Store savedStore = s.getStore() != null ? s.getStore() : saved.getStore();
             Store store = list.getStore() != null ? list.getStore()
                     : (savedStore != null && savedStore.isVisibleTo(familyId) ? savedStore : null);
@@ -145,15 +156,20 @@ public class ListService {
         if (request.emoji() != null) {
             list.setEmoji(request.emoji());
         }
+        if (request.priceMode() != null) {
+            list.setPriceMode(request.priceMode());
+        }
+        if (request.groupId() != null) {
+            list.setListGroup(groupService.require(request.groupId())); // os itens vão com a lista
+        }
+        // O mercado fica para o fim: assignStoreToAll grava e limpa a sessão (clearAutomatically),
+        // e o que se mudasse na lista depois dele perdia-se.
         if (Boolean.TRUE.equals(request.clearStore())) {
             list.setStore(null); // "Sem preferência": os itens mantêm o mercado que já tinham
         } else if (request.storeId() != null) {
             Store store = requireStore(request.storeId());
             list.setStore(store);
             items.assignStoreToAll(list.getId(), store);
-        }
-        if (request.priceMode() != null) {
-            list.setPriceMode(request.priceMode());
         }
         return detail(listId);
     }
@@ -172,7 +188,7 @@ public class ListService {
         EstimateLookup lookup = priceService.lookup(list, listItems.stream().map(ListItem::getName).toList());
         List<ItemDto> dtos = listItems.stream().map(i -> toDto(i, lookup)).toList();
         return new ListDetailDto(list.getId(), list.getName(), list.getEmoji(), storeIdOf(list),
-                PriceMode.of(list).name(), dtos);
+                PriceMode.of(list).name(), groupIdOf(list), dtos);
     }
 
     // ---------- Itens ----------
@@ -295,16 +311,16 @@ public class ListService {
 
     /**
      * Item de uma lista "sem preferência" comprado num mercado (riscado e com mercado): passa para a lista
-     * desse mercado, se houver (a mais recente). Assim não ficam dois carrinhos do mesmo mercado
-     * e entra na compra quando se finalizar lá.
+     * desse mercado no mesmo grupo, se houver (a mais recente). Assim não ficam dois carrinhos do mesmo
+     * mercado e entra na compra quando se finalizar lá.
      */
     private void moveBoughtToStoreList(ListItem item) {
         ShoppingList list = item.getList();
-        if (!item.isChecked() || item.getStore() == null || list.getStore() != null) {
+        if (!item.isChecked() || item.getStore() == null || list.getStore() != null || list.getListGroup() == null) {
             return;
         }
-        lists.findFirstByFamilyIdAndStoreIdOrderByCreatedAtDescIdDesc(list.getFamily().getId(), item.getStore().getId())
-                .ifPresent(item::setList);
+        lists.findFirstByListGroupIdAndStoreIdOrderByCreatedAtDescIdDesc(list.getListGroup().getId(),
+                item.getStore().getId()).ifPresent(item::setList);
     }
 
     @Transactional
@@ -462,6 +478,11 @@ public class ListService {
 
     private static Long storeIdOf(ShoppingList list) {
         return list.getStore() != null ? list.getStore().getId() : null;
+    }
+
+    private static Long groupIdOf(ShoppingList list) {
+        ListGroup group = list.getListGroup();
+        return group != null ? group.getId() : null;
     }
 
     private static String blankToNull(String value) {

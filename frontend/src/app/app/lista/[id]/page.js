@@ -3,7 +3,7 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { Carrot, CircleAlert, LayoutGrid, MoreHorizontal, ShoppingCart } from "lucide-react";
 import { useParams, useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSWRConfig } from "swr";
 import AddItemBar from "@/components/items/AddItemBar";
 import CartBar from "@/components/items/CartBar";
@@ -15,7 +15,6 @@ import ItemSheet from "@/components/items/ItemSheet";
 import StoreGroup from "@/components/items/StoreGroup";
 import StoreTabs, { ALL_TAB } from "@/components/items/StoreTabs";
 import PageHeader from "@/components/layout/PageHeader";
-import GroupsSheet from "@/components/lists/GroupsSheet";
 import ListFormSheet from "@/components/lists/ListFormSheet";
 import ListMenuSheet from "@/components/lists/ListMenuSheet";
 import StoreBadge from "@/components/stores/StoreBadge";
@@ -27,6 +26,8 @@ import { PageLoader } from "@/components/ui/Spinner";
 import { useToast } from "@/components/ui/Toast";
 import {
   priceSourceOf,
+  SAVED_LISTS_KEY,
+  useGroups,
   useList,
   useLists,
   useOpenItems,
@@ -38,6 +39,7 @@ import { useListActions } from "@/hooks/useListActions";
 import { usePreference } from "@/hooks/usePreference";
 import { api } from "@/lib/api";
 import { formatEuro, plural } from "@/lib/format";
+import { sameGroup, setActiveGroupId } from "@/lib/groups";
 import { findStore, storeKey } from "@/lib/stores";
 import { listToText, shareText } from "@/lib/shareList";
 import { normalizeName } from "@/lib/text";
@@ -51,19 +53,35 @@ export default function ListPage() {
   const { data: list, error, mutate } = useList(id);
   const { data: stores = [] } = useStores();
   const { data: stats } = useStats();
-  const { data: openItems } = useOpenItems();
+  const { data: allOpenItems } = useOpenItems();
   const { data: lists } = useLists();
+  const { data: listGroups = [] } = useGroups();
   const { data: priceSettings } = usePriceSettings();
   const { mutate: globalMutate } = useSWRConfig();
 
+  // Cada grupo é separado: aqui só contam os itens das listas do mesmo grupo desta lista.
+  const listGroupId = list?.groupId ?? null;
+  const openItems = useMemo(
+    () => allOpenItems?.filter((i) => sameGroup(i.groupId, listGroupId)),
+    [allOpenItems, listGroupId],
+  );
+  const listGroup = listGroups.find((g) => g.id === listGroupId) ?? null;
+  // Ao voltar à página inicial, abre o grupo desta lista.
+  useEffect(() => {
+    if (listGroupId != null) setActiveGroupId(listGroupId);
+  }, [listGroupId]);
+
   /**
    * Numa lista "sem preferência", um item riscado com mercado (comprado lá) passa para a lista desse
-   * mercado, se houver (a mais recente) — o servidor faz o mesmo. Assim não ficam dois carrinhos do mesmo mercado.
+   * mercado no mesmo grupo, se houver (a mais recente) — o servidor faz o mesmo. Assim não ficam
+   * dois carrinhos do mesmo mercado.
    */
   const moveTargetFor = useCallback(
     (item) => {
       if (!list || list.storeId != null || !item.checked || item.storeId == null) return null;
-      const target = lists?.find((l) => l.storeId === item.storeId && l.id !== list.id);
+      const target = lists?.find(
+        (l) => l.storeId === item.storeId && l.id !== list.id && sameGroup(l.groupId, list.groupId),
+      );
       return target ? { id: target.id, name: target.name } : null;
     },
     [list, lists],
@@ -86,7 +104,6 @@ export default function ListPage() {
   const [renaming, setRenaming] = useState(false);
   const [duplicate, setDuplicate] = useState(null); // aviso de item repetido: { ..., resolve }
   const [catalogOpen, setCatalogOpen] = useState(false);
-  const [groupsOpen, setGroupsOpen] = useState(false);
   const [done, setDone] = useState(null); // animação "Compra guardada": { store, total }
   const hideDone = useCallback(() => setDone(null), []);
   // Arrumar os itens por secção da loja (frutas, padaria, talho…) — preferência deste dispositivo.
@@ -95,10 +112,40 @@ export default function ListPage() {
   const [openOnAdd, setOpenOnAdd] = usePreference("carrinho.detalhesAoAdicionar", true);
   const itemNames = useMemo(() => namesInList(list?.items), [list?.items]);
 
+  // Vindo da pesquisa da página inicial (/app/lista/5?item=9): mostra logo esse item — desliza até ele e destaca-o.
+  const wantedItem = useRef(undefined);
+  const [highlightId, setHighlightId] = useState(null);
+  useEffect(() => {
+    if (wantedItem.current === undefined) {
+      wantedItem.current = new URLSearchParams(window.location.search).get("item");
+      // Tira o ?item= do endereço (recarregar a página não volta a saltar para o item).
+      if (wantedItem.current) window.history.replaceState(null, "", window.location.pathname);
+    }
+    if (!wantedItem.current || !list) return;
+    const found = list.items.find((i) => String(i.id) === wantedItem.current);
+    if (!found) return; // a lista guardada no telemóvel pode ainda não o ter: espera pela atualização
+    wantedItem.current = null;
+    setTab(ALL_TAB);
+    setHighlightId(found.id);
+  }, [list]);
+  useEffect(() => {
+    if (highlightId == null) return;
+    const scroll = setTimeout(
+      () => document.querySelector(`[data-item-id="${highlightId}"]`)?.scrollIntoView({ behavior: "smooth", block: "center" }),
+      150,
+    );
+    const clear = setTimeout(() => setHighlightId(null), 3000);
+    return () => {
+      clearTimeout(scroll);
+      clearTimeout(clear);
+    };
+  }, [highlightId]);
+
   // Objeto estável para o formulário de renomear não ser reposto a cada atualização automática.
   const listInfo = useMemo(
-    () => (list ? { name: list.name, storeId: list.storeId ?? null, priceMode: list.priceMode } : null),
-    [list?.name, list?.storeId, list?.priceMode], // eslint-disable-line react-hooks/exhaustive-deps
+    () =>
+      list ? { name: list.name, storeId: list.storeId ?? null, priceMode: list.priceMode, groupId: list.groupId ?? null } : null,
+    [list?.name, list?.storeId, list?.priceMode, list?.groupId], // eslint-disable-line react-hooks/exhaustive-deps
   );
 
   // Lista "de um mercado": todos os itens são desse mercado (sem separadores nem troca de mercado).
@@ -291,15 +338,36 @@ export default function ListPage() {
     setMenuOpen(false);
   };
 
-  const renameList = async ({ name, storeId, priceMode }) => {
+  const renameList = async ({ name, storeId, priceMode, groupId }) => {
     try {
       const body = storeId != null ? { name, storeId, priceMode } : { name, clearStore: true, emoji: "🛒", priceMode };
+      const movesGroup = groupId != null && groupId !== list.groupId;
+      if (movesGroup) body.groupId = groupId;
       await api(`/api/lists/${id}`, { method: "PATCH", body });
       mutate();
+      if (movesGroup) {
+        globalMutate((key) => typeof key === "string" && /^\/api\/(lists|items\/open|groups)/.test(key));
+        toast(`A lista passou para o grupo «${listGroups.find((g) => g.id === groupId)?.name ?? ""}»`);
+      }
       return true;
     } catch (e) {
       toast(e.message, "error");
       return false;
+    }
+  };
+
+  /** Guarda esta lista como lista base do grupo e do mercado dela (substitui a anterior). */
+  const saveBaseList = async () => {
+    setMenuOpen(false);
+    try {
+      const saved = await api(`/api/lists/${id}/save`, { method: "POST" });
+      globalMutate(SAVED_LISTS_KEY);
+      const where = list.storeId != null ? `do ${storeOf(list.storeId).name}` : "sem preferência";
+      toast(
+        `Lista base ${where}${listGroup && listGroups.length > 1 ? ` em «${listGroup.name}»` : ""} guardada · ${plural(saved.itemCount, "item", "itens")}`,
+      );
+    } catch (e) {
+      toast(e.message, "error");
     }
   };
 
@@ -410,6 +478,7 @@ export default function ListPage() {
                 currentListId={list.id}
                 onTakeHere={takeHere}
                 onOpenNoPreference={openNoPreference}
+                highlightId={highlightId}
               />
             ))}
           </AnimatePresence>
@@ -495,14 +564,9 @@ export default function ListPage() {
           setMenuOpen(false);
           setRenaming(true);
         }}
-        onSaveTemplate={() => {
-          setMenuOpen(false);
-          setGroupsOpen(true);
-        }}
+        onSaveTemplate={saveBaseList}
         onDelete={deleteList}
       />
-
-      <GroupsSheet open={groupsOpen} onClose={() => setGroupsOpen(false)} list={list} />
 
       <ListFormSheet
         open={renaming}
