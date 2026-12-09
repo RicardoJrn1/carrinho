@@ -64,8 +64,8 @@ export async function api(path, { method = "GET", body } = {}) {
   finished(WAKING_STATUS.has(response.status) ? "waking" : "ok");
 
   if (response.status === 401 && token) {
-    setToken(null);
-    window.dispatchEvent(new Event(LOGOUT_EVENT));
+    if (path === SESSION_PATH) expireSession(token);
+    else confirmSession(token);
   }
 
   if (response.status === 204) return null;
@@ -77,6 +77,36 @@ export async function api(path, { method = "GET", body } = {}) {
     throw new ApiError(response.status, data?.message || defaultMessage(response.status));
   }
   return data;
+}
+
+/** Rota que diz se a sessão é válida. */
+const SESSION_PATH = "/api/me";
+
+/** Sessão expirada: apaga o token e avisa a app (o AuthContext volta ao login). */
+function expireSession(token) {
+  if (getToken() !== token) return; // entretanto já entrou outra sessão
+  setToken(null);
+  window.dispatchEvent(new Event(LOGOUT_EVENT));
+}
+
+let confirming = null;
+
+/**
+ * Um 401 noutra rota nem sempre quer dizer sessão expirada (ex.: uma rota nova que o servidor ainda
+ * não tem, enquanto a atualização do backend não chega). Só termina a sessão se /api/me também recusar.
+ */
+function confirmSession(token) {
+  if (confirming) return;
+  confirming = fetch(SESSION_PATH, { headers: { Accept: "application/json", Authorization: `Bearer ${token}` } })
+    .then((r) => {
+      if (r.status === 401) expireSession(token);
+    })
+    .catch(() => {
+      /* sem rede: confirma-se no próximo pedido */
+    })
+    .finally(() => {
+      confirming = null;
+    });
 }
 
 /**
