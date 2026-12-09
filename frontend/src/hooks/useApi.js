@@ -23,7 +23,7 @@ export const useList = (id) => useSWR(id ? `/api/lists/${id}` : null, fetcher, L
 
 export const useStats = () => useSWR("/api/stats", fetcher);
 
-/** Listas base guardadas (uma por mercado + "sem preferência"). */
+/** Grupos (listas base guardadas, com nome; até 5). */
 export const SAVED_LISTS_KEY = "/api/saved-lists";
 export const useSavedLists = () => useSWR(SAVED_LISTS_KEY, fetcher);
 
@@ -34,8 +34,19 @@ export const useTrip = (id) => useSWR(id ? `/api/trips/${id}` : null, fetcher);
 /** Família e membros; atualiza sozinha para o responsável ver pedidos novos. */
 export const useFamily = () => useSWR("/api/families/me", fetcher, { refreshInterval: 15000 });
 
-/** query = null não faz pedido (útil para autocompletar só a partir de 2 letras). */
-export const usePrices = (query = "") =>
-  useSWR(query === null ? null : `/api/prices?q=${encodeURIComponent(query.trim())}`, fetcher, {
-    keepPreviousData: true,
-  });
+/**
+ * Preços por produto. query = null não faz pedido (útil para autocompletar só a partir de 2 letras).
+ * source: "own" (os da casa), "estimated" (preços estimados) ou "mixed" (os da casa e, onde não houver, o estimado).
+ */
+export const usePrices = (query = "", source = "own") =>
+  useSWR(
+    query === null ? null : `/api/prices?q=${encodeURIComponent(query.trim())}&source=${source}`,
+    fetcher,
+    { keepPreviousData: true },
+  );
+
+/** { manager, managers }: se pode alterar os preços estimados, e quem os gere. */
+export const usePriceSettings = () => useSWR("/api/prices/settings", fetcher, { revalidateOnFocus: false });
+
+/** Fonte de preços de uma lista ("ESTIMATED" | "OWN") para usePrices. */
+export const priceSourceOf = (list) => (list?.priceMode === "OWN" ? "mixed" : "estimated");

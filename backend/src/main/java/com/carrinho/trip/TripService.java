@@ -28,6 +28,8 @@ import com.carrinho.trip.TripDtos.StoreStatsDto;
 import com.carrinho.trip.TripDtos.TripDetailDto;
 import com.carrinho.trip.TripDtos.TripItemDto;
 import com.carrinho.trip.TripDtos.TripSummaryDto;
+import com.carrinho.trip.TripDtos.UpdateTripRequest;
+import com.carrinho.user.User;
 
 @Service
 public class TripService {
@@ -53,9 +55,10 @@ public class TripService {
     /**
      * Finaliza a compra num mercado: os itens riscados desse mercado passam para o histórico,
      * os preços anotados ficam guardados para a próxima vez e os itens saem da lista.
+     * amount: valor das compras corrigido (nulo = soma dos itens); donation: doação na caixa.
      */
     @Transactional
-    public TripDetailDto checkout(Long listId, Long storeId) {
+    public TripDetailDto checkout(Long listId, Long storeId, BigDecimal amount, BigDecimal donation) {
         ShoppingList list = listService.requireList(listId);
         List<ListItem> bought = listService.itemsOf(list.getId()).stream()
                 .filter(ListItem::isChecked)
@@ -66,26 +69,49 @@ public class TripService {
         }
 
         Store store = bought.get(0).getStore();
+        User user = currentUser.get();
         Trip trip = new Trip();
         trip.setFamily(list.getFamily());
         trip.setStore(store);
-        trip.setUser(currentUser.get());
+        trip.setUser(user);
 
-        BigDecimal total = BigDecimal.ZERO;
+        BigDecimal itemsTotal = BigDecimal.ZERO;
         for (ListItem item : bought) {
             BigDecimal line = item.lineTotal();
             trip.addItem(new TripItem(item.getName(), item.getQuantity(), item.getUnit(), item.getUnitPrice(), line,
                     item.getPackSize(), item.getPackUnit()));
             if (line != null) {
-                total = total.add(line);
-                priceService.remember(list.getFamily(), item.getName(), store, item.getUnitPrice(), item.getUnit(),
+                itemsTotal = itemsTotal.add(line);
+                priceService.remember(list, user, item.getName(), store, item.getUnitPrice(), item.getUnit(),
                         item.getPackSize(), item.getPackUnit(), item.isStoreBrand());
             }
         }
-        trip.setTotal(total);
+        trip.setItemsTotal(itemsTotal);
+        setAmounts(trip, amount != null ? amount : itemsTotal, donation);
         trips.save(trip);
         listService.deleteItems(bought);
         return toDetail(trip);
+    }
+
+    /** Corrige o valor das compras e/ou a doação de uma compra no histórico (ex.: o talão dizia outro valor). */
+    @Transactional
+    public TripDetailDto update(Long tripId, UpdateTripRequest request) {
+        Trip trip = trips.findWithItems(tripId).orElseThrow(() -> ApiException.notFound("Compra"));
+        if (!trip.getFamily().getId().equals(currentUser.familyId())) {
+            throw ApiException.forbidden();
+        }
+        BigDecimal amount = request.amount() != null ? request.amount() : trip.getAmount();
+        BigDecimal donation = request.donation() != null ? request.donation() : trip.getDonation();
+        setAmounts(trip, amount, donation);
+        return toDetail(trip);
+    }
+
+    /** total = valor das compras + doação (doação 0 = sem doação). */
+    private static void setAmounts(Trip trip, BigDecimal amount, BigDecimal donation) {
+        BigDecimal value = amount.setScale(2, RoundingMode.HALF_UP);
+        BigDecimal gift = donation != null && donation.signum() > 0 ? donation.setScale(2, RoundingMode.HALF_UP) : null;
+        trip.setDonation(gift);
+        trip.setTotal(gift != null ? value.add(gift) : value);
     }
 
     /**
@@ -110,7 +136,7 @@ public class TripService {
     public List<TripSummaryDto> history(Long storeId) {
         return trips.findByFamilyLatestFirst(currentUser.familyId()).stream()
                 .filter(t -> storeId == null || (t.getStore() != null && storeId.equals(t.getStore().getId())))
-                .map(t -> new TripSummaryDto(t.getId(), storeIdOf(t), userNameOf(t), t.getTotal(),
+                .map(t -> new TripSummaryDto(t.getId(), storeIdOf(t), userNameOf(t), t.getTotal(), t.getDonation(),
                         t.getItemCount(), t.getPurchasedAt()))
                 .toList();
     }
@@ -187,8 +213,9 @@ public class TripService {
         List<TripItemDto> items = trip.getItems().stream()
                 .map(i -> new TripItemDto(i.getName(), i.getQuantity(), i.getUnit(), i.getUnitPrice(), i.getLineTotal()))
                 .toList();
-        return new TripDetailDto(trip.getId(), storeIdOf(trip), userNameOf(trip), trip.getTotal(),
-                trip.getPurchasedAt(), items);
+        BigDecimal itemsTotal = trip.getItemsTotal() != null ? trip.getItemsTotal() : trip.getAmount();
+        return new TripDetailDto(trip.getId(), storeIdOf(trip), userNameOf(trip), trip.getTotal(), trip.getAmount(),
+                itemsTotal, trip.getDonation(), trip.getPurchasedAt(), items);
     }
 
     private static Long storeIdOf(Trip trip) {

@@ -8,17 +8,24 @@ import StoreBadge from "@/components/stores/StoreBadge";
 import EmptyState from "@/components/ui/EmptyState";
 import ThemedIcon from "@/components/ui/ThemedIcon";
 import { PageLoader } from "@/components/ui/Spinner";
-import { usePrices, useStores } from "@/hooks/useApi";
-import { formatEuro, formatShortDate } from "@/lib/format";
+import { usePrices, usePriceSettings, useStores } from "@/hooks/useApi";
+import { capitalize, formatEuro, formatShortDate, joinNames } from "@/lib/format";
 import { findStore } from "@/lib/stores";
 import { comparableByBase, formatPack } from "@/lib/unitPrice";
 
-/** Comparação de preços: o último preço pago de cada produto em cada mercado. */
+/**
+ * Comparação de preços de cada produto entre mercados:
+ *  - "Estimados": iguais para todos, mantidos por quem gere os preços;
+ *  - "Da casa": os que a casa guardou (nas listas com "os nossos preços").
+ */
 export default function PricesPage() {
   const [text, setText] = useState("");
   const [query, setQuery] = useState("");
-  const { data: products, isLoading } = usePrices(query);
+  const [source, setSource] = useState("estimated");
+  const { data: products, isLoading } = usePrices(query, source);
   const { data: stores = [] } = useStores();
+  const { data: settings } = usePriceSettings();
+  const managers = settings?.managers?.length ? joinNames(settings.managers.map(capitalize)) : "quem gere os preços";
 
   useEffect(() => {
     const t = setTimeout(() => setQuery(text), 250);
@@ -28,6 +35,30 @@ export default function PricesPage() {
   return (
     <>
       <PageHeader subtitle="Onde fica mais barato?" title="Preços" />
+
+      <div className="mb-2 grid grid-cols-2 gap-1 rounded-control bg-soft p-1" role="radiogroup" aria-label="Que preços">
+        {[
+          { value: "estimated", label: "Estimados" },
+          { value: "own", label: "Da casa" },
+        ].map((o) => (
+          <button
+            key={o.value}
+            type="button"
+            role="radio"
+            aria-checked={source === o.value}
+            onClick={() => setSource(o.value)}
+            className={`h-10 rounded-control text-sm font-strong transition-colors
+              ${source === o.value ? "bg-surface text-fg shadow-soft" : "text-fg-3 hover:text-fg-2"}`}
+          >
+            {o.label}
+          </button>
+        ))}
+      </div>
+      <p className="mb-4 px-1 text-xs text-fg-3">
+        {source === "estimated"
+          ? `Iguais para todos e atualizados por ${managers}.${settings?.manager ? " Os preços que anotar nas listas com preços estimados atualizam estes." : ""}`
+          : "Os que a vossa casa guardou, nas listas com «os nossos preços»."}
+      </p>
 
       <label className="mb-5 flex items-center gap-2 rounded-card bg-surface px-4 shadow-soft ring-1 cartoon:ring-2 ring-line focus-within:ring-focus">
         <Search className="h-5 w-5 text-fg-3" />
@@ -49,8 +80,10 @@ export default function PricesPage() {
           title={query ? "Nada encontrado" : "Sem preços ainda"}
           text={
             query
-              ? "Ainda não compraram este produto."
-              : "Anote o preço dos itens na lista: cada preço fica guardado por mercado e aparece aqui para comparar."
+              ? "Não há preços deste produto."
+              : source === "estimated"
+                ? "Ainda não há preços estimados."
+                : "Nas listas com «os nossos preços», cada preço que anotar fica guardado por mercado e aparece aqui."
           }
         />
       ) : (

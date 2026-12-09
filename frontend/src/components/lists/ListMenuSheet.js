@@ -1,16 +1,14 @@
 "use client";
 
-import { Bookmark, Copy, LayoutList, PanelBottomOpen, Pencil, RefreshCw, Share2, Trash2 } from "lucide-react";
+import { Bookmark, Copy, LayoutList, PanelBottomOpen, Pencil, Share2, Trash2 } from "lucide-react";
 import { useState } from "react";
 import BottomSheet from "@/components/ui/BottomSheet";
 import Button from "@/components/ui/Button";
 
 /**
- * Opções da lista: partilhar, agrupar por secção, editar, guardar como lista base, eliminar (com confirmação).
- * saveHint: explica onde a lista base vai ser oferecida (ex.: "nas próximas listas do Pingo Doce").
- * hasSaved: já existe uma lista base para este mercado → o botão passa a "Atualizar lista base".
+ * Opções da lista: partilhar, agrupar por secção, editar, guardar num grupo, eliminar (com confirmação).
  * bySection / onToggleSection: arrumar os itens por secção da loja (preferência deste dispositivo).
- * openOnCheck / onToggleOpenOnCheck: abrir os detalhes do item ao pô-lo no carrinho (idem).
+ * openOnAdd / onToggleOpenOnAdd: abrir os detalhes do item logo ao adicioná-lo (idem).
  */
 export default function ListMenuSheet({
   open,
@@ -19,12 +17,10 @@ export default function ListMenuSheet({
   onCopy,
   bySection,
   onToggleSection,
-  openOnCheck,
-  onToggleOpenOnCheck,
+  openOnAdd,
+  onToggleOpenOnAdd,
   onRename,
   onSaveTemplate,
-  saveHint,
-  hasSaved,
   onDelete,
 }) {
   const [confirming, setConfirming] = useState(false);
@@ -49,28 +45,17 @@ export default function ListMenuSheet({
         <Switch icon={LayoutList} label="Agrupar por secção da loja" checked={bySection} onChange={onToggleSection} />
         <Switch
           icon={PanelBottomOpen}
-          label="Abrir detalhes ao pôr no carrinho"
-          checked={openOnCheck}
-          onChange={onToggleOpenOnCheck}
+          label="Abrir detalhes ao adicionar"
+          checked={openOnAdd}
+          onChange={onToggleOpenOnAdd}
         />
 
         <Button variant="soft" className="w-full justify-start" onClick={onRename}>
           <Pencil className="h-5 w-5" /> Editar nome e ícone
         </Button>
-        <div>
-          <Button variant="soft" className="w-full justify-start" onClick={onSaveTemplate}>
-            {hasSaved ? (
-              <>
-                <RefreshCw className="h-5 w-5" /> Atualizar lista base
-              </>
-            ) : (
-              <>
-                <Bookmark className="h-5 w-5" /> Guardar como lista base
-              </>
-            )}
-          </Button>
-          {saveHint && <p className="mt-1 mb-1 px-1 text-xs text-fg-3">{saveHint}</p>}
-        </div>
+        <Button variant="soft" className="w-full justify-start" onClick={onSaveTemplate}>
+          <Bookmark className="h-5 w-5" /> Guardar num grupo…
+        </Button>
         {confirming ? (
           <div className="rounded-control bg-danger-soft p-4">
             <p className="mb-3 font-meta">Eliminar a lista e todos os itens? O histórico de compras mantém-se.</p>

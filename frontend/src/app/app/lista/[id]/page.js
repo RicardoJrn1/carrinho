@@ -8,12 +8,14 @@ import { useSWRConfig } from "swr";
 import AddItemBar from "@/components/items/AddItemBar";
 import CartBar from "@/components/items/CartBar";
 import CatalogSheet, { namesInList } from "@/components/items/CatalogSheet";
+import CheckoutDone from "@/components/items/CheckoutDone";
 import CheckoutSheet from "@/components/items/CheckoutSheet";
 import DuplicateSheet from "@/components/items/DuplicateSheet";
 import ItemSheet from "@/components/items/ItemSheet";
 import StoreGroup from "@/components/items/StoreGroup";
 import StoreTabs, { ALL_TAB } from "@/components/items/StoreTabs";
 import PageHeader from "@/components/layout/PageHeader";
+import GroupsSheet from "@/components/lists/GroupsSheet";
 import ListFormSheet from "@/components/lists/ListFormSheet";
 import ListMenuSheet from "@/components/lists/ListMenuSheet";
 import StoreBadge from "@/components/stores/StoreBadge";
@@ -23,11 +25,19 @@ import EmptyState from "@/components/ui/EmptyState";
 import ThemedIcon from "@/components/ui/ThemedIcon";
 import { PageLoader } from "@/components/ui/Spinner";
 import { useToast } from "@/components/ui/Toast";
-import { SAVED_LISTS_KEY, useList, useOpenItems, useSavedLists, useStats, useStores } from "@/hooks/useApi";
+import {
+  priceSourceOf,
+  useList,
+  useLists,
+  useOpenItems,
+  usePriceSettings,
+  useStats,
+  useStores,
+} from "@/hooks/useApi";
 import { useListActions } from "@/hooks/useListActions";
 import { usePreference } from "@/hooks/usePreference";
 import { api } from "@/lib/api";
-import { formatEuro, formatShortDate, plural } from "@/lib/format";
+import { formatEuro, plural } from "@/lib/format";
 import { findStore, storeKey } from "@/lib/stores";
 import { listToText, shareText } from "@/lib/shareList";
 import { normalizeName } from "@/lib/text";
@@ -42,11 +52,30 @@ export default function ListPage() {
   const { data: stores = [] } = useStores();
   const { data: stats } = useStats();
   const { data: openItems } = useOpenItems();
-  const { data: savedLists = [] } = useSavedLists();
-  // Lista base já guardada para o mercado desta lista (se existir, guardar = atualizar).
-  const savedForList = list ? savedLists.find((s) => (s.storeId ?? null) === (list.storeId ?? null)) : null;
-  const actions = useListActions(id, mutate);
+  const { data: lists } = useLists();
+  const { data: priceSettings } = usePriceSettings();
   const { mutate: globalMutate } = useSWRConfig();
+
+  /**
+   * Numa lista "sem preferência", um item riscado com mercado (comprado lá) passa para a lista desse
+   * mercado, se houver (a mais recente) — o servidor faz o mesmo. Assim não ficam dois carrinhos do mesmo mercado.
+   */
+  const moveTargetFor = useCallback(
+    (item) => {
+      if (!list || list.storeId != null || !item.checked || item.storeId == null) return null;
+      const target = lists?.find((l) => l.storeId === item.storeId && l.id !== list.id);
+      return target ? { id: target.id, name: target.name } : null;
+    },
+    [list, lists],
+  );
+  const onMoved = useCallback(
+    (item, target) =>
+      toast(`«${item.name}» passou para a lista «${target.name}»`, "success", {
+        action: { label: "Abrir", onClick: () => router.push(`/app/lista/${target.id}`) },
+      }),
+    [toast, router],
+  );
+  const actions = useListActions(id, mutate, { moveTargetFor, onMoved });
 
   const [tab, setTab] = useState(ALL_TAB);
   const [addStoreId, setAddStoreId] = useState(null);
@@ -57,16 +86,19 @@ export default function ListPage() {
   const [renaming, setRenaming] = useState(false);
   const [duplicate, setDuplicate] = useState(null); // aviso de item repetido: { ..., resolve }
   const [catalogOpen, setCatalogOpen] = useState(false);
+  const [groupsOpen, setGroupsOpen] = useState(false);
+  const [done, setDone] = useState(null); // animação "Compra guardada": { store, total }
+  const hideDone = useCallback(() => setDone(null), []);
   // Arrumar os itens por secção da loja (frutas, padaria, talho…) — preferência deste dispositivo.
   const [bySection, setBySection] = usePreference("carrinho.porSeccao", true);
-  // Ao pôr um item no carrinho (riscar), abre logo os detalhes para anotar o preço / secção.
-  const [openOnCheck, setOpenOnCheck] = usePreference("carrinho.detalhesAoRiscar", true);
+  // Ao adicionar um item, abre logo os detalhes (para ver o preço e a quantidade). Riscar só risca.
+  const [openOnAdd, setOpenOnAdd] = usePreference("carrinho.detalhesAoAdicionar", true);
   const itemNames = useMemo(() => namesInList(list?.items), [list?.items]);
 
   // Objeto estável para o formulário de renomear não ser reposto a cada atualização automática.
   const listInfo = useMemo(
-    () => (list ? { name: list.name, storeId: list.storeId ?? null } : null),
-    [list?.name, list?.storeId], // eslint-disable-line react-hooks/exhaustive-deps
+    () => (list ? { name: list.name, storeId: list.storeId ?? null, priceMode: list.priceMode } : null),
+    [list?.name, list?.storeId, list?.priceMode], // eslint-disable-line react-hooks/exhaustive-deps
   );
 
   // Lista "de um mercado": todos os itens são desse mercado (sem separadores nem troca de mercado).
@@ -130,10 +162,23 @@ export default function ListPage() {
     : undefined;
 
   /**
+   * Adiciona e (se a preferência estiver ligada) abre os detalhes do item, para ver o preço e a quantidade.
+   * Espera um pouco pela resposta do servidor, que traz o preço guardado do mercado; sem rede, abre logo.
+   */
+  const addItem = (draft, details) => {
+    const { temp, created } = actions.add(draft);
+    if (!details || !openOnAdd) return;
+    Promise.race([created, new Promise((resolve) => setTimeout(() => resolve(temp), 1500))]).then((item) => {
+      if (item) setEditing({ ...item, isNew: true });
+    });
+  };
+
+  /**
    * Antes de adicionar: se o mesmo produto já está numa lista da família (nesta ou noutra),
    * mostra um aviso. Devolve true se adicionou e false se a pessoa cancelou.
+   * details = false: não abre os detalhes (ex.: a escolher vários do catálogo).
    */
-  const handleAdd = (draft) => {
+  const handleAdd = (draft, { details = true } = {}) => {
     const key = normalizeName(draft.name);
     const here = list.items
       .filter((i) => normalizeName(i.name) === key)
@@ -142,11 +187,11 @@ export default function ListPage() {
     const matches = [...here, ...elsewhere];
 
     if (matches.length === 0) {
-      actions.add(draft);
+      addItem(draft, details);
       return true;
     }
     return new Promise((resolve) => {
-      setDuplicate({ name: draft.name, targetStoreId: draft.storeId ?? null, listId: list.id, matches, draft, resolve });
+      setDuplicate({ name: draft.name, targetStoreId: draft.storeId ?? null, listId: list.id, matches, draft, details, resolve });
     });
   };
 
@@ -158,7 +203,7 @@ export default function ListPage() {
    */
   const closeDuplicate = async (action) => {
     if (!duplicate) return;
-    const { draft, matches, targetStoreId, resolve } = duplicate;
+    const { draft, matches, targetStoreId, details, resolve } = duplicate;
     setDuplicate(null);
     if (action === "cancel") return resolve(false);
 
@@ -166,10 +211,11 @@ export default function ListPage() {
       const moving = matches.filter((m) => (m.storeId ?? null) !== (targetStoreId ?? null));
       const keepQuantity = moving.length === 1 && Number(draft.quantity) === 1;
       // Ao mover um só item, mantém o nome e a quantidade que tinha no outro mercado.
-      actions.add(
+      addItem(
         keepQuantity
           ? { ...draft, name: moving[0].name, quantity: Number(moving[0].quantity), unit: moving[0].unit }
           : draft,
+        details,
       );
       try {
         await Promise.all(
@@ -185,37 +231,18 @@ export default function ListPage() {
       return resolve(true);
     }
 
-    actions.add(draft);
+    addItem(draft, details);
     resolve(true);
-  };
-
-  /** Guarda a lista atual como "lista base" do seu mercado (substitui a anterior). */
-  const saveTemplate = async () => {
-    setMenuOpen(false);
-    try {
-      const saved = await api(`/api/lists/${id}/save`, { method: "POST" });
-      globalMutate(SAVED_LISTS_KEY);
-      const where = list.storeId != null ? `do ${storeOf(list.storeId).name}` : "sem preferência";
-      toast(`Lista base ${where} ${savedForList ? "atualizada" : "guardada"} · ${plural(saved.itemCount, "item", "itens")}`);
-    } catch (e) {
-      toast(e.message, "error");
-    }
   };
 
   // Mercado onde os novos itens entram (o da lista, ou o escolhido no logótipo da barra).
   const targetStoreId = isStoreList ? list.storeId : addStoreId;
 
-  /** Riscar / desriscar; ao pôr no carrinho, abre os detalhes (se a preferência estiver ligada). */
-  const toggleItem = (item) => {
-    actions.toggle(item);
-    if (!item.checked && openOnCheck) setEditing({ ...item, checked: true });
-  };
+  /** Riscar / desriscar: só isso (os detalhes abrem ao adicionar, ou ao tocar no item). */
+  const toggleItem = (item) => actions.toggle(item);
 
-  /** Item "sem preferência" comprado neste mercado: entra nesta compra (e abre os detalhes). */
-  const takeHere = (item) => {
-    const taken = actions.takeHere(item, viewStoreId);
-    if (openOnCheck) setEditing(taken);
-  };
+  /** Item "sem preferência" comprado neste mercado: entra nesta compra. */
+  const takeHere = (item) => actions.takeHere(item, viewStoreId);
 
   /** Tocar num item "sem preferência": se é desta lista abre os detalhes; senão abre a lista dele. */
   const openNoPreference = (item) => {
@@ -232,10 +259,11 @@ export default function ListPage() {
   const checkoutGroup = groups.find((g) => g.key === checkoutKey);
   const checkoutItems = checkoutGroup?.items.filter((i) => i.checked) || [];
 
-  const confirmCheckout = async (storeId) => {
-    const trip = await actions.checkout(storeId);
+  const confirmCheckout = async (storeId, extra) => {
+    const trip = await actions.checkout(storeId, extra);
     if (trip) {
       setCheckoutKey(null);
+      setDone({ store: storeOf(storeId), total: trip.total });
       toast(`Compra guardada · ${storeOf(storeId).name} · ${formatEuro(trip.total)}`, "success", {
         action: {
           label: "Desfazer",
@@ -263,9 +291,9 @@ export default function ListPage() {
     setMenuOpen(false);
   };
 
-  const renameList = async ({ name, storeId }) => {
+  const renameList = async ({ name, storeId, priceMode }) => {
     try {
-      const body = storeId != null ? { name, storeId } : { name, clearStore: true, emoji: "🛒" };
+      const body = storeId != null ? { name, storeId, priceMode } : { name, clearStore: true, emoji: "🛒", priceMode };
       await api(`/api/lists/${id}`, { method: "PATCH", body });
       mutate();
       return true;
@@ -332,6 +360,7 @@ export default function ListPage() {
         <AddItemBar
           storeId={targetStoreId}
           stores={stores}
+          priceSource={priceSourceOf(list)}
           onAdd={handleAdd}
           onPickStore={isStoreList ? undefined : () => setPickingStore(true)}
           onOpenCatalog={() => setCatalogOpen(true)}
@@ -400,6 +429,14 @@ export default function ListPage() {
         item={editing}
         stores={stores}
         lockedStore={isStoreList ? storeOf(list.storeId) : null}
+        priceSource={priceSourceOf(list)}
+        priceNote={
+          list.priceMode === "OWN"
+            ? null
+            : priceSettings?.manager
+              ? "Preço estimado: ao mudá-lo, atualiza o preço de todos."
+              : "Preço estimado: se o mudar, fica só nesta lista."
+        }
         onClose={() => setEditing(null)}
         onSave={actions.update}
         onDelete={deleteItem}
@@ -411,12 +448,13 @@ export default function ListPage() {
         onClose={() => setCatalogOpen(false)}
         store={targetStoreId != null ? storeOf(targetStoreId) : null}
         inList={itemNames}
-        onAdd={(name) => handleAdd({ name, quantity: 1, storeId: targetStoreId })}
+        onAdd={(name) => handleAdd({ name, quantity: 1, storeId: targetStoreId }, { details: false })}
       />
 
       <DuplicateSheet
         duplicate={duplicate}
         stores={stores}
+        priceSource={priceSourceOf(list)}
         onConfirm={() => closeDuplicate("add")}
         onMove={() => closeDuplicate("move")}
         onCancel={() => closeDuplicate("cancel")}
@@ -430,6 +468,8 @@ export default function ListPage() {
         monthlyBudget={stats?.monthlyBudget}
         spentThisMonth={stats?.spentThisMonth}
       />
+
+      <CheckoutDone done={done} onDone={hideDone} />
 
       <BottomSheet open={pickingStore} onClose={() => setPickingStore(false)} title="Adicionar itens em…">
         <StorePicker
@@ -449,23 +489,20 @@ export default function ListPage() {
         onCopy={copyList}
         bySection={bySection}
         onToggleSection={() => setBySection(!bySection)}
-        openOnCheck={openOnCheck}
-        onToggleOpenOnCheck={() => setOpenOnCheck(!openOnCheck)}
+        openOnAdd={openOnAdd}
+        onToggleOpenOnAdd={() => setOpenOnAdd(!openOnAdd)}
         onRename={() => {
           setMenuOpen(false);
           setRenaming(true);
         }}
-        onSaveTemplate={saveTemplate}
-        hasSaved={Boolean(savedForList)}
-        saveHint={
-          savedForList
-            ? `Substitui a lista guardada a ${formatShortDate(savedForList.savedAt)} (${plural(savedForList.itemCount, "item", "itens")}) pelos itens atuais.`
-            : `Ao criar uma lista ${
-                list.storeId != null ? `do ${storeOf(list.storeId).name}` : "sem preferência"
-              }, pode começar com estes itens.`
-        }
+        onSaveTemplate={() => {
+          setMenuOpen(false);
+          setGroupsOpen(true);
+        }}
         onDelete={deleteList}
       />
+
+      <GroupsSheet open={groupsOpen} onClose={() => setGroupsOpen(false)} list={list} />
 
       <ListFormSheet
         open={renaming}

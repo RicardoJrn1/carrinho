@@ -4,15 +4,29 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
+
 public final class SavedListDtos {
 
     private SavedListDtos() {
     }
 
+    /**
+     * Guardar uma lista num grupo:
+     *  - savedListId → substitui os itens desse grupo;
+     *  - name (sem savedListId) → cria um grupo novo com esse nome.
+     */
+    public record SaveRequest(Long savedListId, @Size(max = 40) String name) {
+    }
+
+    public record RenameRequest(@NotBlank @Size(max = 40) String name) {
+    }
+
     public record SavedListItemDto(String name, BigDecimal quantity, String unit, Long storeId) {
     }
 
-    /** storeId nulo = lista base das listas "sem preferência". */
+    /** storeId: mercado da lista de onde o grupo foi guardado (nulo = "sem preferência"). */
     public record SavedListDto(Long id, Long storeId, String name, Instant savedAt, String savedByName,
                                int itemCount, List<SavedListItemDto> items) {
 

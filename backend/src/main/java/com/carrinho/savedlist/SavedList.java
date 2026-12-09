@@ -22,9 +22,10 @@ import jakarta.persistence.OrderBy;
 import jakarta.persistence.Table;
 
 /**
- * "Lista base" guardada pela família para um mercado (ou "sem preferência" quando store == null).
- * Há no máximo uma por mercado: guardar outra vez substitui os itens (vale sempre a última).
- * Ao criar uma lista nova desse mercado, a app pergunta se quer começar com estes itens.
+ * Grupo: uma "lista base" guardada pela família, com nome (ex.: «Semana», «Mês», «Churrasco»).
+ * Cada família tem até {@link SavedListService#MAX_GROUPS}. Guardar uma lista num grupo substitui
+ * os itens dele (vale sempre a última). Ao criar uma lista nova, pode começar-se com os itens de um grupo.
+ * store = mercado da lista de onde foi guardado (null = "sem preferência").
  */
 @Entity
 @Table(name = "saved_list")
@@ -42,7 +43,7 @@ public class SavedList {
     @JoinColumn(name = "store_id")
     private Store store;
 
-    /** Nome da lista de onde foi guardada (para mostrar). */
+    /** Nome do grupo (pode mudar-se). */
     @Column(nullable = false, length = 80)
     private String name;
 

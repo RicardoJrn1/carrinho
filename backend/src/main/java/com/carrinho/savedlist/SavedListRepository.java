@@ -7,7 +7,9 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface SavedListRepository extends JpaRepository<SavedList, Long> {
 
-    List<SavedList> findByFamilyIdOrderBySavedAtDesc(Long familyId);
+    List<SavedList> findByFamilyIdOrderByIdAsc(Long familyId);
+
+    long countByFamilyId(Long familyId);
 
     Optional<SavedList> findFirstByFamilyIdAndStoreId(Long familyId, Long storeId);
 

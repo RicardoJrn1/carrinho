@@ -24,7 +24,7 @@ import jakarta.persistence.Table;
  */
 @Entity
 @Table(name = "price_record", indexes = @Index(name = "idx_price_family_product", columnList = "family_id, productKey"))
-public class PriceRecord {
+public class PriceRecord implements KnownPrice {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

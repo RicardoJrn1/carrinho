@@ -21,16 +21,28 @@ const UNITS = ["un", "kg", "g", "L", "emb"];
 
 /**
  * Detalhes de um item: a "calculadora" (quantidade × preço) e a troca de mercado.
+ * Abre também logo depois de adicionar um item (item.isNew), para ver o preço e a quantidade.
  * lockedStore: numa lista "de um mercado", o mercado é fixo e não se pode trocar.
+ * priceSource: de onde vêm os preços da lista — "estimated" (preços estimados) ou "mixed" (os da casa).
+ * priceNote: explicação curta sobre o preço (ex.: o preço que anotar fica só nesta lista).
  */
-export default function ItemSheet({ item: openItem, stores, lockedStore, onClose, onSave, onDelete }) {
+export default function ItemSheet({
+  item: openItem,
+  stores,
+  lockedStore,
+  priceSource = "mixed",
+  priceNote,
+  onClose,
+  onSave,
+  onDelete,
+}) {
   // Mantém o último item aberto para o conteúdo não desaparecer durante a animação de fecho.
   const [item, setItem] = useState(null);
   const [form, setForm] = useState(null);
   // Aviso "noutro mercado foi mais barato": { changes, mode, current, cheaper: [{ store, price, ref }] }
   const [priceWarning, setPriceWarning] = useState(null);
   // Últimos preços deste produto em cada mercado (para comparar ao guardar).
-  const { data: products } = usePrices(openItem ? openItem.name : null);
+  const { data: products } = usePrices(openItem ? openItem.name : null, priceSource);
 
   useEffect(() => {
     if (openItem) {
@@ -111,8 +123,17 @@ export default function ItemSheet({ item: openItem, stores, lockedStore, onClose
           <div className="flex gap-3 rounded-card bg-highlight p-4">
             <ThemedIcon emoji="🏷️" icon={Tag} emojiClassName="text-2xl" iconClassName="mt-0.5 h-5 w-5 shrink-0" />
             <p className="text-fg-2">
-              Da última vez no <strong className="font-strong text-fg">{best.store.name}</strong> comprou{" "}
-              <strong className="font-strong text-fg">{item.name}</strong> a{" "}
+              {best.price.estimated ? (
+                <>
+                  No <strong className="font-strong text-fg">{best.store.name}</strong>, o preço estimado de{" "}
+                  <strong className="font-strong text-fg">{item.name}</strong> é{" "}
+                </>
+              ) : (
+                <>
+                  Da última vez no <strong className="font-strong text-fg">{best.store.name}</strong> comprou{" "}
+                  <strong className="font-strong text-fg">{item.name}</strong> a{" "}
+                </>
+              )}
               <strong className="font-strong text-accent">
                 {formatEuro(best.price.unitPrice)}
                 {!byBase && per}
@@ -152,7 +173,7 @@ export default function ItemSheet({ item: openItem, stores, lockedStore, onClose
                 per={byBase ? "" : per}
                 pack={formatPack(c.price.packSize, c.price.packUnit)}
                 base={byBase ? { value: c.ref, unit: current.perBase.unit } : null}
-                note={`última vez${c.price.recordedAt ? ` · ${formatShortDate(c.price.recordedAt)}` : ""}`}
+                note={`${c.price.estimated ? "estimado" : "última vez"}${c.price.recordedAt ? ` · ${formatShortDate(c.price.recordedAt)}` : ""}`}
                 best={c === best}
               />
             ))}
@@ -245,7 +266,7 @@ export default function ItemSheet({ item: openItem, stores, lockedStore, onClose
                   onClick={() => set({ priceCents: toCents(item.estimatedUnitPrice) })}
                   className="mb-1 rounded-control bg-surface px-3 py-2 text-xs font-strong text-fg-2 shadow-soft"
                 >
-                  Último
+                  {priceSource === "estimated" ? "Estimado" : "Último"}
                   <span className="block heading text-sm text-fg">{formatEuro(item.estimatedUnitPrice)}</span>
                 </button>
               )}
@@ -265,6 +286,7 @@ export default function ItemSheet({ item: openItem, stores, lockedStore, onClose
                 </motion.p>
               )}
             </AnimatePresence>
+            {priceNote && <p className="mt-2 text-xs text-fg-3">{priceNote}</p>}
 
             {usesPack && (
               <div className="mt-4 border-t border-line pt-3">
@@ -344,7 +366,7 @@ export default function ItemSheet({ item: openItem, stores, lockedStore, onClose
               <Trash2 className="h-5 w-5" />
             </Button>
             <Button type="submit" className="flex-1" disabled={!form.name.trim()}>
-              Guardar
+              {item.isNew ? "Concluir" : "Guardar"}
             </Button>
           </div>
         </form>

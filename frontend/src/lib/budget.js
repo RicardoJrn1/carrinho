@@ -25,3 +25,6 @@ export function monthName(yearMonth, style = "long") {
   const [year, month] = yearMonth.split("-").map(Number);
   return new Date(year, month - 1, 1).toLocaleDateString("pt-PT", { month: style }).replace(".", "");
 }
+
+/** Doações comuns na caixa ao finalizar uma compra (em cêntimos): 1 €, 2 €, 5 €. */
+export const DONATIONS = [100, 200, 500];

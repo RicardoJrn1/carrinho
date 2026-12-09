@@ -50,14 +50,14 @@ class ShoppingFlowIntegrationTest {
 
         // Lista com o logótipo de um mercado como ícone
         JsonNode pdList = call(auth(post("/api/lists"), ana),
-                "{\"name\":\"Pingo Doce\",\"storeId\":" + pingoDoce + "}", 201);
+                "{\"priceMode\":\"OWN\",\"name\":\"Pingo Doce\",\"storeId\":" + pingoDoce + "}", 201);
         assert pdList.get("storeId").asLong() == pingoDoce;
         JsonNode cleared = call(auth(patch("/api/lists/" + pdList.get("id").asLong()), ana),
                 "{\"clearStore\":true,\"emoji\":\"🛒\"}", 200);
         assert !cleared.has("storeId") : "o ícone voltou ao genérico";
 
         // Lista com itens em mercados diferentes
-        long listId = call(auth(post("/api/lists"), ana), "{\"name\":\"Semana\"}", 201).get("id").asLong();
+        long listId = call(auth(post("/api/lists"), ana), "{\"priceMode\":\"OWN\",\"name\":\"Semana\"}", 201).get("id").asLong();
         long leite = call(auth(post("/api/lists/" + listId + "/items"), ana),
                 "{\"name\":\"Leite\",\"quantity\":6,\"storeId\":" + pingoDoce + ",\"unitPrice\":0.89}", 201)
                 .get("id").asLong();
@@ -124,7 +124,7 @@ class ShoppingFlowIntegrationTest {
 
         long minipreco = storeRepository.save(new com.carrinho.store.Store("Minipreço", "#FBE3A8", null, 8, null)).getId();
         long listId = call(auth(post("/api/lists"), carla),
-                "{\"name\":\"Antiga\",\"storeId\":" + minipreco + "}", 201).get("id").asLong();
+                "{\"priceMode\":\"OWN\",\"name\":\"Antiga\",\"storeId\":" + minipreco + "}", 201).get("id").asLong();
         call(auth(post("/api/lists/" + listId + "/items"), carla),
                 "{\"name\":\"Arroz\",\"storeId\":" + minipreco + "}", 201);
 
@@ -194,7 +194,7 @@ class ShoppingFlowIntegrationTest {
         long lidl = findStore(stores, "Lidl");
 
         // Começa como lista "sem preferência", com itens em mercados diferentes
-        long listId = call(auth(post("/api/lists"), eduarda), "{\"name\":\"Semana\"}", 201).get("id").asLong();
+        long listId = call(auth(post("/api/lists"), eduarda), "{\"priceMode\":\"OWN\",\"name\":\"Semana\"}", 201).get("id").asLong();
         long pao = call(auth(post("/api/lists/" + listId + "/items"), eduarda),
                 "{\"name\":\"Pão\",\"storeId\":" + lidl + "}", 201).get("id").asLong();
         call(auth(post("/api/lists/" + listId + "/items"), eduarda), "{\"name\":\"Leite\"}", 201);
@@ -242,9 +242,9 @@ class ShoppingFlowIntegrationTest {
         long continente = findStore(stores, "Continente");
 
         long pd = call(auth(post("/api/lists"), fabio),
-                "{\"name\":\"Pingo Doce\",\"storeId\":" + pingoDoce + "}", 201).get("id").asLong();
+                "{\"priceMode\":\"OWN\",\"name\":\"Pingo Doce\",\"storeId\":" + pingoDoce + "}", 201).get("id").asLong();
         long co = call(auth(post("/api/lists"), fabio),
-                "{\"name\":\"Continente\",\"storeId\":" + continente + "}", 201).get("id").asLong();
+                "{\"priceMode\":\"OWN\",\"name\":\"Continente\",\"storeId\":" + continente + "}", 201).get("id").asLong();
         call(auth(post("/api/lists/" + pd + "/items"), fabio), "{\"name\":\"Arroz Agulha\"}", 201);
         call(auth(post("/api/lists/" + co + "/items"), fabio), "{\"name\":\"Leite\"}", 201);
 
@@ -271,12 +271,12 @@ class ShoppingFlowIntegrationTest {
         long lidl = findStore(stores, "Lidl");
 
         // Lista vazia não se guarda
-        long vazia = call(auth(post("/api/lists"), helena), "{\"name\":\"Vazia\"}", 201).get("id").asLong();
+        long vazia = call(auth(post("/api/lists"), helena), "{\"priceMode\":\"OWN\",\"name\":\"Vazia\"}", 201).get("id").asLong();
         mvc.perform(auth(post("/api/lists/" + vazia + "/save"), helena)).andExpect(status().isBadRequest());
 
         // Lista do Pingo Doce com 2 itens → guardar
         long pd = call(auth(post("/api/lists"), helena),
-                "{\"name\":\"Pingo Doce\",\"storeId\":" + pingoDoce + "}", 201).get("id").asLong();
+                "{\"priceMode\":\"OWN\",\"name\":\"Pingo Doce\",\"storeId\":" + pingoDoce + "}", 201).get("id").asLong();
         long arroz = call(auth(post("/api/lists/" + pd + "/items"), helena),
                 "{\"name\":\"Arroz\",\"quantity\":2,\"unit\":\"kg\",\"unitPrice\":1.5}", 201).get("id").asLong();
         call(auth(post("/api/lists/" + pd + "/items"), helena), "{\"name\":\"Leite\",\"quantity\":6}", 201);
@@ -294,7 +294,7 @@ class ShoppingFlowIntegrationTest {
         // Nova lista do Pingo Doce a partir da lista base: 3 itens por marcar, no Pingo Doce,
         // com o último preço guardado (só o arroz tinha preço)
         JsonNode nova = call(auth(post("/api/lists"), helena),
-                "{\"name\":\"Pingo Doce 2\",\"storeId\":" + pingoDoce + ",\"savedListId\":" + savedId + "}", 201);
+                "{\"priceMode\":\"OWN\",\"name\":\"Pingo Doce 2\",\"storeId\":" + pingoDoce + ",\"savedListId\":" + savedId + "}", 201);
         assert nova.get("itemCount").asInt() == 3;
         JsonNode items = call(auth(get("/api/lists/" + nova.get("id").asLong()), helena), null, 200).get("items");
         assert items.size() == 3;
@@ -309,13 +309,13 @@ class ShoppingFlowIntegrationTest {
         }
 
         // "Sem preferência": cada item mantém o seu mercado
-        long semana = call(auth(post("/api/lists"), helena), "{\"name\":\"Semana\"}", 201).get("id").asLong();
+        long semana = call(auth(post("/api/lists"), helena), "{\"priceMode\":\"OWN\",\"name\":\"Semana\"}", 201).get("id").asLong();
         call(auth(post("/api/lists/" + semana + "/items"), helena), "{\"name\":\"Pão\",\"storeId\":" + pingoDoce + "}", 201);
         call(auth(post("/api/lists/" + semana + "/items"), helena), "{\"name\":\"Bananas\",\"storeId\":" + lidl + "}", 201);
         long semanaSaved = call(auth(post("/api/lists/" + semana + "/save"), helena), null, 201).get("id").asLong();
         assert call(auth(get("/api/saved-lists"), helena), null, 200).size() == 2;
         long semana2 = call(auth(post("/api/lists"), helena),
-                "{\"name\":\"Semana 2\",\"savedListId\":" + semanaSaved + "}", 201).get("id").asLong();
+                "{\"priceMode\":\"OWN\",\"name\":\"Semana 2\",\"savedListId\":" + semanaSaved + "}", 201).get("id").asLong();
         JsonNode semanaItems = call(auth(get("/api/lists/" + semana2), helena), null, 200).get("items");
         assert semanaItems.get(0).get("storeId").asLong() == pingoDoce;
         assert semanaItems.get(1).get("storeId").asLong() == lidl;
@@ -441,14 +441,14 @@ class ShoppingFlowIntegrationTest {
                 n.hasNonNull("unitPrice") ? n.get("unitPrice").decimalValue() : null;
 
         // Anota o preço do arroz no Pingo Doce (sem finalizar a compra)
-        long l1 = call(auth(post("/api/lists"), rita), "{\"name\":\"PD\",\"storeId\":" + pingoDoce + "}", 201)
+        long l1 = call(auth(post("/api/lists"), rita), "{\"priceMode\":\"OWN\",\"name\":\"PD\",\"storeId\":" + pingoDoce + "}", 201)
                 .get("id").asLong();
         long arroz = call(auth(post("/api/lists/" + l1 + "/items"), rita), "{\"name\":\"Arroz agulha\"}", 201)
                 .get("id").asLong();
         call(auth(patch("/api/items/" + arroz), rita), "{\"unitPrice\":0.89}", 200);
 
         // Numa lista nova do Pingo Doce, o arroz já vem a 0,89 €
-        long l2 = call(auth(post("/api/lists"), rita), "{\"name\":\"PD 2\",\"storeId\":" + pingoDoce + "}", 201)
+        long l2 = call(auth(post("/api/lists"), rita), "{\"priceMode\":\"OWN\",\"name\":\"PD 2\",\"storeId\":" + pingoDoce + "}", 201)
                 .get("id").asLong();
         JsonNode again = call(auth(post("/api/lists/" + l2 + "/items"), rita), "{\"name\":\"arroz AGULHA\"}", 201);
         assert p.apply(again).compareTo(new java.math.BigDecimal("0.89")) == 0;
@@ -459,7 +459,7 @@ class ShoppingFlowIntegrationTest {
         assert p.apply(third).compareTo(new java.math.BigDecimal("0.95")) == 0;
 
         // Noutro mercado não há preço ainda: só a estimativa (do Pingo Doce)
-        long semana = call(auth(post("/api/lists"), rita), "{\"name\":\"Semana\"}", 201).get("id").asLong();
+        long semana = call(auth(post("/api/lists"), rita), "{\"priceMode\":\"OWN\",\"name\":\"Semana\"}", 201).get("id").asLong();
         JsonNode noConti = call(auth(post("/api/lists/" + semana + "/items"), rita),
                 "{\"name\":\"Arroz agulha\",\"storeId\":" + continente + "}", 201);
         assert p.apply(noConti) == null;
@@ -494,7 +494,7 @@ class ShoppingFlowIntegrationTest {
         JsonNode fam = call(auth(put("/api/families/me/budget"), sara), "{\"monthlyBudget\":400}", 200);
         assert fam.get("monthlyBudget").decimalValue().compareTo(new java.math.BigDecimal("400")) == 0;
 
-        long listId = call(auth(post("/api/lists"), sara), "{\"name\":\"PD\",\"storeId\":" + pingoDoce + "}", 201)
+        long listId = call(auth(post("/api/lists"), sara), "{\"priceMode\":\"OWN\",\"name\":\"PD\",\"storeId\":" + pingoDoce + "}", 201)
                 .get("id").asLong();
         long leite = call(auth(post("/api/lists/" + listId + "/items"), sara),
                 "{\"name\":\"Leite\",\"quantity\":2,\"unitPrice\":0.9}", 201).get("id").asLong();
@@ -529,7 +529,7 @@ class ShoppingFlowIntegrationTest {
                 "{\"storeId\":" + pingoDoce + "}", 201).get("id").asLong();
         String tiago = register("tiago");
         call(auth(post("/api/families"), tiago), "{\"name\":\"Casa Tiago\"}", 200);
-        long otherList = call(auth(post("/api/lists"), tiago), "{\"name\":\"X\"}", 201).get("id").asLong();
+        long otherList = call(auth(post("/api/lists"), tiago), "{\"priceMode\":\"OWN\",\"name\":\"X\"}", 201).get("id").asLong();
         mvc.perform(auth(post("/api/trips/" + trip2 + "/undo"), tiago).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"listId\":" + otherList + "}")).andExpect(status().isForbidden());
 
@@ -545,7 +545,7 @@ class ShoppingFlowIntegrationTest {
         JsonNode stores = call(auth(get("/api/stores"), vera), null, 200);
         long pingoDoce = findStore(stores, "Pingo Doce");
         long lidl = findStore(stores, "Lidl");
-        long semana = call(auth(post("/api/lists"), vera), "{\"name\":\"Semana\"}", 201).get("id").asLong();
+        long semana = call(auth(post("/api/lists"), vera), "{\"priceMode\":\"OWN\",\"name\":\"Semana\"}", 201).get("id").asLong();
 
         // Pingo Doce: 1 kg a 1,29 € · Lidl: 500 g a 0,79 € (mais barato por embalagem, mais caro por kg)
         call(auth(post("/api/lists/" + semana + "/items"), vera),
@@ -586,9 +586,9 @@ class ShoppingFlowIntegrationTest {
         findStore(stores, "Normal");
         findStore(stores, "Homa");
 
-        long pd = call(auth(post("/api/lists"), zeca), "{\"name\":\"PD\",\"storeId\":" + pingoDoce + "}", 201)
+        long pd = call(auth(post("/api/lists"), zeca), "{\"priceMode\":\"OWN\",\"name\":\"PD\",\"storeId\":" + pingoDoce + "}", 201)
                 .get("id").asLong();
-        long semana = call(auth(post("/api/lists"), zeca), "{\"name\":\"Semana\"}", 201).get("id").asLong();
+        long semana = call(auth(post("/api/lists"), zeca), "{\"priceMode\":\"OWN\",\"name\":\"Semana\"}", 201).get("id").asLong();
 
         // Categoria: mudar num item aplica-se aos iguais e fica lembrada para itens novos
         JsonNode a1 = call(auth(post("/api/lists/" + pd + "/items"), zeca), "{\"name\":\"Tostas\"}", 201);
@@ -637,6 +637,215 @@ class ShoppingFlowIntegrationTest {
                 assert i.get("lineTotal").decimalValue().compareTo(new java.math.BigDecimal("0.15")) == 0;
             }
         }
+    }
+
+    @Autowired
+    com.carrinho.price.ReferencePriceRepository referencePrices;
+
+    @Autowired
+    com.carrinho.price.ReferencePriceSeeder referencePriceSeeder;
+
+    /** Preços estimados: iguais para todos e só alterados por quem gere os preços; cada lista escolhe os que usa. */
+    @Test
+    void estimatedPricesAreOnlyChangedByManagers() throws Exception {
+        String ricardo = register("ricardo");
+        call(auth(post("/api/families"), ricardo), "{\"name\":\"Casa R\"}", 200);
+        long pingo = findStore(call(auth(get("/api/stores"), ricardo), null, 200), "Pingo Doce");
+        assert call(auth(get("/api/prices/settings"), ricardo), null, 200).get("manager").asBoolean();
+
+        // Ricardo anota um preço numa lista com preços estimados (o predefinido): passa a ser o de todos
+        long rl = call(auth(post("/api/lists"), ricardo), "{\"name\":\"PD\",\"storeId\":" + pingo + "}", 201)
+                .get("id").asLong();
+        assert call(auth(get("/api/lists/" + rl), ricardo), null, 200).get("priceMode").asText().equals("ESTIMATED");
+        call(auth(post("/api/lists/" + rl + "/items"), ricardo), "{\"name\":\"Grão de bico\",\"unitPrice\":0.79}", 201);
+
+        // Outra casa: a lista nova (preços estimados) já vem com o preço do Ricardo
+        String lara = register("lara");
+        call(auth(post("/api/families"), lara), "{\"name\":\"Casa L\"}", 200);
+        JsonNode settings = call(auth(get("/api/prices/settings"), lara), null, 200);
+        assert !settings.get("manager").asBoolean() && settings.get("managers").size() == 1;
+        long ll = call(auth(post("/api/lists"), lara), "{\"name\":\"PD\",\"storeId\":" + pingo + "}", 201)
+                .get("id").asLong();
+        JsonNode grao = call(auth(post("/api/lists/" + ll + "/items"), lara), "{\"name\":\"grão de bico\"}", 201);
+        assert grao.get("unitPrice").decimalValue().compareTo(new java.math.BigDecimal("0.79")) == 0;
+
+        // A Lara anota outro preço: fica só no item; o estimado não muda
+        call(auth(patch("/api/items/" + grao.get("id").asLong()), lara), "{\"unitPrice\":0.99}", 200);
+        JsonNode again = call(auth(post("/api/lists/" + ll + "/items"), lara), "{\"name\":\"Grão de bico\"}", 201);
+        assert again.get("unitPrice").decimalValue().compareTo(new java.math.BigDecimal("0.79")) == 0;
+        JsonNode estimated = call(auth(get("/api/prices").param("q", "grao").param("source", "estimated"), lara), null, 200);
+        assert estimated.get(0).get("prices").get(0).get("unitPrice").decimalValue()
+                .compareTo(new java.math.BigDecimal("0.79")) == 0;
+        assert estimated.get(0).get("prices").get(0).get("estimated").asBoolean();
+
+        // Lista com os preços da casa: usa o estimado enquanto a casa não tem preço e guarda os que a Lara anota
+        long own = call(auth(post("/api/lists"), lara),
+                "{\"name\":\"Minha\",\"storeId\":" + pingo + ",\"priceMode\":\"OWN\"}", 201).get("id").asLong();
+        JsonNode mine = call(auth(post("/api/lists/" + own + "/items"), lara), "{\"name\":\"Grão de bico\"}", 201);
+        assert mine.get("unitPrice").decimalValue().compareTo(new java.math.BigDecimal("0.79")) == 0;
+        call(auth(patch("/api/items/" + mine.get("id").asLong()), lara), "{\"unitPrice\":0.99}", 200);
+        JsonNode mine2 = call(auth(post("/api/lists/" + own + "/items"), lara), "{\"name\":\"grão de bico\"}", 201);
+        assert mine2.get("unitPrice").decimalValue().compareTo(new java.math.BigDecimal("0.99")) == 0;
+        JsonNode estimated2 = call(auth(post("/api/lists/" + ll + "/items"), lara), "{\"name\":\"grão de bico\"}", 201);
+        assert estimated2.get("unitPrice").decimalValue().compareTo(new java.math.BigDecimal("0.79")) == 0;
+        JsonNode mixed = call(auth(get("/api/prices").param("q", "grao").param("source", "mixed"), lara), null, 200);
+        assert !mixed.get(0).get("prices").get(0).get("estimated").asBoolean() : "o da casa vem primeiro";
+
+        // A lista pode mudar de preços
+        call(auth(patch("/api/lists/" + own), lara), "{\"priceMode\":\"ESTIMATED\"}", 200);
+        mvc.perform(auth(patch("/api/lists/" + own), lara).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"priceMode\":\"OUTRO\"}")).andExpect(status().isBadRequest());
+
+        // Ainda sem preços estimados (ex.: logo depois de publicar): começa com os da casa de quem gere os preços
+        long rOwn = call(auth(post("/api/lists"), ricardo),
+                "{\"name\":\"Casa\",\"storeId\":" + pingo + ",\"priceMode\":\"OWN\"}", 201).get("id").asLong();
+        call(auth(post("/api/lists/" + rOwn + "/items"), ricardo), "{\"name\":\"Feijão preto\",\"unitPrice\":1.10}", 201);
+        referencePrices.deleteAll();
+        referencePriceSeeder.run(null);
+        JsonNode seeded = call(auth(get("/api/prices").param("q", "feijao preto").param("source", "estimated"), lara), null, 200);
+        assert seeded.get(0).get("prices").get(0).get("unitPrice").decimalValue()
+                .compareTo(new java.math.BigDecimal("1.10")) == 0;
+    }
+
+    /** Grupos: até 5 listas base com nome, que se podem renomear, substituir e apagar. */
+    @Test
+    void groupsOfSavedLists() throws Exception {
+        String gil = register("gilberto");
+        call(auth(post("/api/families"), gil), "{\"name\":\"Casa G\"}", 200);
+        long pingo = findStore(call(auth(get("/api/stores"), gil), null, 200), "Pingo Doce");
+        long semana = call(auth(post("/api/lists"), gil), "{\"priceMode\":\"OWN\",\"name\":\"Semana\"}", 201)
+                .get("id").asLong();
+        call(auth(post("/api/lists/" + semana + "/items"), gil), "{\"name\":\"Leite\",\"storeId\":" + pingo + "}", 201);
+        call(auth(post("/api/lists/" + semana + "/items"), gil), "{\"name\":\"Pão\"}", 201);
+
+        JsonNode first = call(auth(post("/api/lists/" + semana + "/save"), gil), "{\"name\":\"Semana\"}", 201);
+        assert first.get("itemCount").asInt() == 2 && first.get("name").asText().equals("Semana");
+        for (int i = 2; i <= 5; i++) {
+            call(auth(post("/api/lists/" + semana + "/save"), gil), "{\"name\":\"G" + i + "\"}", 201);
+        }
+        mvc.perform(auth(post("/api/lists/" + semana + "/save"), gil).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":\"G6\"}")).andExpect(status().isBadRequest());
+        JsonNode all = call(auth(get("/api/saved-lists"), gil), null, 200);
+        assert all.size() == 5 && all.get(0).get("name").asText().equals("Semana");
+
+        // Renomear e guardar por cima
+        long groupId = first.get("id").asLong();
+        assert call(auth(patch("/api/saved-lists/" + groupId), gil), "{\"name\":\"Compras do mês\"}", 200)
+                .get("name").asText().equals("Compras do mês");
+        call(auth(post("/api/lists/" + semana + "/items"), gil), "{\"name\":\"Ovos\"}", 201);
+        JsonNode replaced = call(auth(post("/api/lists/" + semana + "/save"), gil), "{\"savedListId\":" + groupId + "}", 201);
+        assert replaced.get("itemCount").asInt() == 3 && replaced.get("name").asText().equals("Compras do mês");
+
+        // Apagar um deixa criar outro
+        call(auth(delete("/api/saved-lists/" + all.get(4).get("id").asLong()), gil), null, 204);
+        long pd = call(auth(post("/api/lists"), gil),
+                "{\"priceMode\":\"OWN\",\"name\":\"PD\",\"storeId\":" + pingo + "}", 201).get("id").asLong();
+        call(auth(post("/api/lists/" + pd + "/items"), gil), "{\"name\":\"Arroz\"}", 201);
+        long pdGroup = call(auth(post("/api/lists/" + pd + "/save"), gil), "{\"name\":\"Pingo\"}", 201).get("id").asLong();
+        assert call(auth(get("/api/saved-lists"), gil), null, 200).size() == 5;
+
+        // Lista "sem preferência" a partir de um grupo guardado de uma lista de mercado: os itens ficam nesse mercado
+        long geral = call(auth(post("/api/lists"), gil), "{\"name\":\"Geral\",\"savedListId\":" + pdGroup + "}", 201)
+                .get("id").asLong();
+        JsonNode items = call(auth(get("/api/lists/" + geral), gil), null, 200).get("items");
+        assert items.size() == 1 && items.get(0).get("storeId").asLong() == pingo;
+
+        // Outra família não mexe nos grupos
+        String hugo = register("hugo");
+        call(auth(post("/api/families"), hugo), "{\"name\":\"Casa H\"}", 200);
+        mvc.perform(auth(patch("/api/saved-lists/" + groupId), hugo).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":\"x\"}")).andExpect(status().isForbidden());
+        mvc.perform(auth(delete("/api/saved-lists/" + groupId), hugo)).andExpect(status().isForbidden());
+    }
+
+    /** Finalizar com o valor do talão (diferente da soma) e com doação; corrigir depois no histórico. */
+    @Test
+    void checkoutWithCorrectedAmountAndDonation() throws Exception {
+        String dora = register("dora");
+        call(auth(post("/api/families"), dora), "{\"name\":\"Casa D\"}", 200);
+        long pingo = findStore(call(auth(get("/api/stores"), dora), null, 200), "Pingo Doce");
+        long pd = call(auth(post("/api/lists"), dora),
+                "{\"priceMode\":\"OWN\",\"name\":\"PD\",\"storeId\":" + pingo + "}", 201).get("id").asLong();
+        long leite = call(auth(post("/api/lists/" + pd + "/items"), dora),
+                "{\"name\":\"Leite\",\"quantity\":2,\"unitPrice\":1.00}", 201).get("id").asLong();
+        call(auth(patch("/api/items/" + leite), dora), "{\"checked\":true}", 200);
+
+        JsonNode trip = call(auth(post("/api/lists/" + pd + "/checkout"), dora),
+                "{\"storeId\":" + pingo + ",\"amount\":1.95,\"donation\":1}", 201);
+        assert trip.get("total").decimalValue().compareTo(new java.math.BigDecimal("2.95")) == 0;
+        assert trip.get("amount").decimalValue().compareTo(new java.math.BigDecimal("1.95")) == 0;
+        assert trip.get("itemsTotal").decimalValue().compareTo(new java.math.BigDecimal("2.00")) == 0;
+        assert trip.get("donation").decimalValue().compareTo(java.math.BigDecimal.ONE) == 0;
+        assert call(auth(get("/api/stats"), dora), null, 200).get("spentThisMonth").decimalValue()
+                .compareTo(new java.math.BigDecimal("2.95")) == 0;
+
+        long tripId = trip.get("id").asLong();
+        JsonNode noGift = call(auth(patch("/api/trips/" + tripId), dora), "{\"donation\":0}", 200);
+        assert noGift.get("total").decimalValue().compareTo(new java.math.BigDecimal("1.95")) == 0 && !noGift.has("donation");
+        JsonNode fixed = call(auth(patch("/api/trips/" + tripId), dora), "{\"amount\":2.10,\"donation\":2}", 200);
+        assert fixed.get("total").decimalValue().compareTo(new java.math.BigDecimal("4.10")) == 0;
+        assert call(auth(get("/api/trips"), dora), null, 200).get(0).get("donation").decimalValue()
+                .compareTo(new java.math.BigDecimal("2")) == 0;
+        mvc.perform(auth(patch("/api/trips/" + tripId), dora).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"amount\":-1}")).andExpect(status().isBadRequest());
+
+        // Sem valor corrigido: vale a soma dos itens
+        long pao = call(auth(post("/api/lists/" + pd + "/items"), dora), "{\"name\":\"Pão\",\"unitPrice\":0.5}", 201)
+                .get("id").asLong();
+        call(auth(patch("/api/items/" + pao), dora), "{\"checked\":true}", 200);
+        JsonNode plain = call(auth(post("/api/lists/" + pd + "/checkout"), dora), "{\"storeId\":" + pingo + "}", 201);
+        assert plain.get("total").decimalValue().compareTo(new java.math.BigDecimal("0.50")) == 0 && !plain.has("donation");
+    }
+
+    /** Um item da lista "sem preferência" comprado num mercado passa para a lista desse mercado. */
+    @Test
+    void boughtItemOfGeneralListMovesToStoreList() throws Exception {
+        String bia = register("beatriz");
+        call(auth(post("/api/families"), bia), "{\"name\":\"Casa B\"}", 200);
+        JsonNode stores = call(auth(get("/api/stores"), bia), null, 200);
+        long mercadona = findStore(stores, "Mercadona");
+        long lidl = findStore(stores, "Lidl");
+        long merc = call(auth(post("/api/lists"), bia), "{\"name\":\"Mercadona\",\"storeId\":" + mercadona + "}", 201)
+                .get("id").asLong();
+        long geral = call(auth(post("/api/lists"), bia), "{\"name\":\"Geral\"}", 201).get("id").asLong();
+
+        // Riscado sem mercado: fica na lista geral
+        long azeite = call(auth(post("/api/lists/" + geral + "/items"), bia), "{\"name\":\"Azeite\",\"unitPrice\":4.5}", 201)
+                .get("id").asLong();
+        call(auth(patch("/api/items/" + azeite), bia), "{\"checked\":true}", 200);
+        assert hasItem(geral, azeite, bia);
+
+        // "Comprei no Mercadona": passa para a lista do Mercadona, riscado e com o preço
+        call(auth(patch("/api/items/" + azeite), bia), "{\"storeId\":" + mercadona + "}", 200);
+        assert !hasItem(geral, azeite, bia) && hasItem(merc, azeite, bia);
+        for (JsonNode i : call(auth(get("/api/lists/" + merc), bia), null, 200).get("items")) {
+            if (i.get("id").asLong() == azeite) {
+                assert i.get("checked").asBoolean();
+                assert i.get("unitPrice").decimalValue().compareTo(new java.math.BigDecimal("4.5")) == 0;
+            }
+        }
+
+        // Já com o mercado escolhido: ao riscar, passa
+        long sal = call(auth(post("/api/lists/" + geral + "/items"), bia), "{\"name\":\"Sal\",\"storeId\":" + mercadona + "}", 201)
+                .get("id").asLong();
+        assert hasItem(geral, sal, bia) : "por comprar, fica na lista geral";
+        call(auth(patch("/api/items/" + sal), bia), "{\"checked\":true}", 200);
+        assert hasItem(merc, sal, bia);
+
+        // Sem lista desse mercado: fica onde está
+        long pilhas = call(auth(post("/api/lists/" + geral + "/items"), bia), "{\"name\":\"Pilhas\",\"storeId\":" + lidl + "}", 201)
+                .get("id").asLong();
+        call(auth(patch("/api/items/" + pilhas), bia), "{\"checked\":true}", 200);
+        assert hasItem(geral, pilhas, bia);
+    }
+
+    private boolean hasItem(long listId, long itemId, String token) throws Exception {
+        for (JsonNode i : call(auth(get("/api/lists/" + listId), token), null, 200).get("items")) {
+            if (i.get("id").asLong() == itemId) {
+                return true;
+            }
+        }
+        return false;
     }
 
     // ---------- utilitários ----------

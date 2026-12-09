@@ -21,6 +21,8 @@ app:
   cors:
     # Lista separada por vírgulas. Em produção use o domínio do site, ex.: https://carrinho.pt
     allowed-origins: ${CORS_ORIGINS:http://localhost:*,http://127.0.0.1:*}
+  # Quem gere os preços estimados (iguais para todos): nomes de utilizador separados por vírgulas.
+  price-admins: ${PRICE_ADMINS:ricardo,fabricio}
 
 ---
 # Desenvolvimento: H2 em ficheiro (os dados sobrevivem a reinícios)

@@ -25,6 +25,7 @@ import com.carrinho.list.ListDtos.UpdateItemRequest;
 import com.carrinho.list.ListDtos.UpdateListRequest;
 import com.carrinho.price.PackSize;
 import com.carrinho.price.PriceDtos.Estimate;
+import com.carrinho.price.PriceMode;
 import com.carrinho.price.PriceService;
 import com.carrinho.price.PriceService.EstimateLookup;
 import com.carrinho.savedlist.SavedList;
@@ -69,7 +70,7 @@ public class ListService {
                 .map(l -> {
                     long[] c = counts.getOrDefault(l.getId(), new long[]{0, 0});
                     return new ListSummaryDto(l.getId(), l.getName(), l.getEmoji(), storeIdOf(l), c[0], c[1],
-                            l.getCreatedAt());
+                            l.getCreatedAt(), PriceMode.of(l).name());
                 })
                 .toList();
     }
@@ -102,13 +103,14 @@ public class ListService {
         list.setName(request.name().trim());
         list.setEmoji(request.emoji());
         list.setStore(request.storeId() != null ? requireStore(request.storeId()) : null);
+        list.setPriceMode(request.priceMode() != null ? request.priceMode() : PriceMode.ESTIMATED.name());
         lists.save(list);
         int copied = request.savedListId() != null ? copySavedItems(list, request.savedListId()) : 0;
         return new ListSummaryDto(list.getId(), list.getName(), list.getEmoji(), storeIdOf(list), copied, 0,
-                list.getCreatedAt());
+                list.getCreatedAt(), PriceMode.of(list).name());
     }
 
-    /** Copia os itens de uma lista base guardada para a lista nova (por marcar, com o último preço do mercado). */
+    /** Copia os itens de um grupo (lista base guardada) para a lista nova (por marcar, com o preço do mercado). */
     private int copySavedItems(ShoppingList list, Long savedListId) {
         SavedList saved = savedLists.findById(savedListId).orElseThrow(() -> ApiException.notFound("Lista guardada"));
         assertSameFamily(saved.getFamily());
@@ -120,12 +122,14 @@ public class ListService {
             item.setName(s.getName());
             item.setQuantity(s.getQuantity());
             item.setUnit(s.getUnit());
-            // Lista de um mercado → esse mercado; "sem preferência" → o mercado guardado de cada item.
+            // Lista de um mercado → esse mercado; "sem preferência" → o mercado guardado de cada item
+            // (ou, se o grupo foi guardado de uma lista de um mercado, esse mercado).
+            Store savedStore = s.getStore() != null ? s.getStore() : saved.getStore();
             Store store = list.getStore() != null ? list.getStore()
-                    : (s.getStore() != null && s.getStore().isVisibleTo(familyId) ? s.getStore() : null);
+                    : (savedStore != null && savedStore.isVisibleTo(familyId) ? savedStore : null);
             item.setStore(store);
             item.setCategory(learnedCategory(familyId, s.getName()));
-            applyLastPrice(item, familyId);
+            applyLastPrice(item, true);
             item.setAddedBy(addedBy);
             items.save(item);
         }
@@ -148,6 +152,9 @@ public class ListService {
             list.setStore(store);
             items.assignStoreToAll(list.getId(), store);
         }
+        if (request.priceMode() != null) {
+            list.setPriceMode(request.priceMode());
+        }
         return detail(listId);
     }
 
@@ -162,10 +169,10 @@ public class ListService {
     public ListDetailDto detail(Long listId) {
         ShoppingList list = requireList(listId);
         List<ListItem> listItems = items.findByListIdWithDetails(listId);
-        EstimateLookup lookup = priceService.lookup(list.getFamily().getId(),
-                listItems.stream().map(ListItem::getName).toList());
+        EstimateLookup lookup = priceService.lookup(list, listItems.stream().map(ListItem::getName).toList());
         List<ItemDto> dtos = listItems.stream().map(i -> toDto(i, lookup)).toList();
-        return new ListDetailDto(list.getId(), list.getName(), list.getEmoji(), storeIdOf(list), dtos);
+        return new ListDetailDto(list.getId(), list.getName(), list.getEmoji(), storeIdOf(list),
+                PriceMode.of(list).name(), dtos);
     }
 
     // ---------- Itens ----------
@@ -198,8 +205,8 @@ public class ListService {
             item.setUnitPrice(request.unitPrice());
             rememberPrice(item);
         } else {
-            // ex.: arroz no Pingo Doce → 0,89 € da última vez (e se era marca branca)
-            applyLastPrice(item, list.getFamily().getId(), request.storeBrand() == null);
+            // ex.: arroz no Pingo Doce → 0,89 € (e se era marca branca)
+            applyLastPrice(item, request.storeBrand() == null);
         }
         item.setAddedBy(currentUser.get());
         items.save(item);
@@ -274,13 +281,30 @@ public class ListService {
             } else {
                 // Mudou de um mercado para outro sem dizer o preço: vale o último preço do mercado novo (se houver).
                 item.setUnitPrice(null);
-                applyLastPrice(item, item.getList().getFamily().getId(), false);
+                applyLastPrice(item, false);
             }
         }
         if (request.checked() != null) {
             item.setChecked(request.checked());
         }
+        if (request.listId() == null) {
+            moveBoughtToStoreList(item);
+        }
         return toDto(item);
+    }
+
+    /**
+     * Item de uma lista "sem preferência" comprado num mercado (riscado e com mercado): passa para a lista
+     * desse mercado, se houver (a mais recente). Assim não ficam dois carrinhos do mesmo mercado
+     * e entra na compra quando se finalizar lá.
+     */
+    private void moveBoughtToStoreList(ListItem item) {
+        ShoppingList list = item.getList();
+        if (!item.isChecked() || item.getStore() == null || list.getStore() != null) {
+            return;
+        }
+        lists.findFirstByFamilyIdAndStoreIdOrderByCreatedAtDescIdDesc(list.getFamily().getId(), item.getStore().getId())
+                .ifPresent(item::setList);
     }
 
     @Transactional
@@ -327,19 +351,15 @@ public class ListService {
     }
 
     /**
-     * Item sem preço: usa o último preço guardado deste produto no mercado do item.
+     * Item sem preço: usa o preço deste produto no mercado do item (o estimado ou o da casa, conforme a lista).
      * Se o item ainda não tem unidade, adota a do preço guardado (ex.: bananas ao kg).
+     * adoptBrand: o item fica "marca branca" se o preço guardado era da marca branca.
      */
-    private void applyLastPrice(ListItem item, Long familyId) {
-        applyLastPrice(item, familyId, true);
-    }
-
-    /** adoptBrand: o item fica "marca branca" se o preço guardado era da marca branca. */
-    private void applyLastPrice(ListItem item, Long familyId, boolean adoptBrand) {
+    private void applyLastPrice(ListItem item, boolean adoptBrand) {
         if (item.getUnitPrice() != null || item.getStore() == null) {
             return;
         }
-        priceService.lastAt(familyId, item.getName(), item.getStore().getId()).ifPresent(last -> {
+        priceService.lastAt(item.getList(), item.getName(), item.getStore().getId()).ifPresent(last -> {
             if (item.getUnit() == null) {
                 item.setUnit(last.getUnit());
             }
@@ -355,9 +375,9 @@ public class ListService {
         });
     }
 
-    /** Guarda o preço do item como o preço do produto no mercado do item. */
+    /** Guarda o preço do item como o preço do produto no mercado do item (conforme a lista e quem anota). */
     private void rememberPrice(ListItem item) {
-        priceService.remember(item.getList().getFamily(), item.getName(), item.getStore(), item.getUnitPrice(),
+        priceService.remember(item.getList(), currentUser.get(), item.getName(), item.getStore(), item.getUnitPrice(),
                 item.getUnit(), item.getPackSize(), item.getPackUnit(), item.isStoreBrand());
     }
 
@@ -411,7 +431,7 @@ public class ListService {
     }
 
     private ItemDto toDto(ListItem item) {
-        EstimateLookup lookup = priceService.lookup(item.getList().getFamily().getId(), List.of(item.getName()));
+        EstimateLookup lookup = priceService.lookup(item.getList(), List.of(item.getName()));
         return toDto(item, lookup);
     }
 

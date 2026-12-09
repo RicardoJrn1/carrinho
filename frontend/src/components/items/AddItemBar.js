@@ -18,8 +18,9 @@ const MAX_SUGGESTIONS = 6;
  *  - sugere produtos já comprados antes (com o último preço) e itens do catálogo de essenciais
  *  - onPickStore: se existir, o logótipo é um botão para escolher o mercado; senão é fixo
  *  - onOpenCatalog: botão que abre o catálogo de essenciais
+ *  - priceSource: de onde vêm os preços das sugestões ("estimated" ou "mixed", conforme a lista)
  */
-export default function AddItemBar({ storeId, stores, onAdd, onPickStore, onOpenCatalog }) {
+export default function AddItemBar({ storeId, stores, onAdd, onPickStore, onOpenCatalog, priceSource = "mixed" }) {
   const [text, setText] = useState("");
   const [query, setQuery] = useState("");
   const [focused, setFocused] = useState(false);
@@ -32,7 +33,7 @@ export default function AddItemBar({ storeId, stores, onAdd, onPickStore, onOpen
     return () => clearTimeout(t);
   }, [text]);
 
-  const { data: matches } = usePrices(query.length >= 2 ? query : null);
+  const { data: matches } = usePrices(query.length >= 2 ? query : null, priceSource);
   const suggestions = [];
   if (focused && query.length >= 2) {
     const typed = normalizeName(query);

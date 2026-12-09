@@ -43,8 +43,17 @@ public class Trip {
     @JoinColumn(name = "user_id")
     private User user;
 
+    /** O que se pagou: valor das compras + doação. */
     @Column(nullable = false, precision = 12, scale = 2)
     private BigDecimal total = BigDecimal.ZERO;
+
+    /** Soma dos preços dos itens (pode diferir do valor das compras, se foi corrigido pelo talão). Nulo em compras antigas. */
+    @Column(precision = 12, scale = 2)
+    private BigDecimal itemsTotal;
+
+    /** Doação feita na caixa (ex.: 1 €). Nulo = sem doação. */
+    @Column(precision = 10, scale = 2)
+    private BigDecimal donation;
 
     @Column(nullable = false)
     private Instant purchasedAt = Instant.now();
@@ -74,6 +83,15 @@ public class Trip {
     public void setUser(User user) { this.user = user; }
     public BigDecimal getTotal() { return total; }
     public void setTotal(BigDecimal total) { this.total = total; }
+    public BigDecimal getItemsTotal() { return itemsTotal; }
+    public void setItemsTotal(BigDecimal itemsTotal) { this.itemsTotal = itemsTotal; }
+    public BigDecimal getDonation() { return donation; }
+    public void setDonation(BigDecimal donation) { this.donation = donation; }
+
+    /** Valor das compras (sem a doação). */
+    public BigDecimal getAmount() {
+        return donation != null ? total.subtract(donation) : total;
+    }
     public Instant getPurchasedAt() { return purchasedAt; }
     public List<TripItem> getItems() { return items; }
 }

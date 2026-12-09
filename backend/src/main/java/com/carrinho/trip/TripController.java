@@ -4,6 +4,7 @@ import java.util.List;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -17,6 +18,7 @@ import com.carrinho.trip.TripDtos.StatsDto;
 import com.carrinho.trip.TripDtos.TripDetailDto;
 import com.carrinho.trip.TripDtos.TripSummaryDto;
 import com.carrinho.trip.TripDtos.UndoCheckoutRequest;
+import com.carrinho.trip.TripDtos.UpdateTripRequest;
 
 import jakarta.validation.Valid;
 
@@ -32,8 +34,8 @@ public class TripController {
 
     @PostMapping("/lists/{listId}/checkout")
     @ResponseStatus(HttpStatus.CREATED)
-    public TripDetailDto checkout(@PathVariable Long listId, @RequestBody CheckoutRequest request) {
-        return tripService.checkout(listId, request.storeId());
+    public TripDetailDto checkout(@PathVariable Long listId, @Valid @RequestBody CheckoutRequest request) {
+        return tripService.checkout(listId, request.storeId(), request.amount(), request.donation());
     }
 
     @GetMapping("/trips")
@@ -44,6 +46,12 @@ public class TripController {
     @GetMapping("/trips/{tripId}")
     public TripDetailDto detail(@PathVariable Long tripId) {
         return tripService.detail(tripId);
+    }
+
+    /** Corrige o valor das compras e/ou a doação (ex.: o talão dizia outro valor). */
+    @PatchMapping("/trips/{tripId}")
+    public TripDetailDto update(@PathVariable Long tripId, @Valid @RequestBody UpdateTripRequest request) {
+        return tripService.update(tripId, request);
     }
 
     /** Desfaz uma compra finalizada: os itens voltam (riscados) para a lista indicada. */

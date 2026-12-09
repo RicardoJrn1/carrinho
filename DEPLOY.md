@@ -58,6 +58,7 @@ As tabelas são criadas sozinhas no primeiro arranque do backend.
    | `DATABASE_PASSWORD` | (do passo 1) |
    | `JWT_SECRET` | (o segredo gerado) |
    | `CORS_ORIGINS` | `https://carrinho.vercel.app` — o endereço que o site vai ter no passo 3 (pode corrigir depois) |
+   | `PRICE_ADMINS` | (opcional) nomes de utilizador que gerem os preços estimados, separados por vírgulas. Sem ela: `ricardo,fabricio` |
 5. **Create Web Service**. O primeiro build demora alguns minutos.
 6. Quando terminar, abra `https://carrinho-api.onrender.com/api/health` (o endereço aparece no topo da página). Deve mostrar `{"status":"ok"}`.
 

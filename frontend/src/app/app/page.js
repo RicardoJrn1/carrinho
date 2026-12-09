@@ -48,9 +48,9 @@ export default function ListsPage() {
   const router = useRouter();
   const toast = useToast();
 
-  const createList = async ({ name, storeId, savedListId }) => {
+  const createList = async ({ name, storeId, savedListId, priceMode }) => {
     try {
-      const list = await api("/api/lists", { method: "POST", body: { name, storeId, savedListId, emoji: "🛒" } });
+      const list = await api("/api/lists", { method: "POST", body: { name, storeId, savedListId, priceMode, emoji: "🛒" } });
       mutate();
       router.push(`/app/lista/${list.id}`);
       return true;

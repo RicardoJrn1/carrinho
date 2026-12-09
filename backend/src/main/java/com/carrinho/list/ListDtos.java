@@ -18,19 +18,23 @@ public final class ListDtos {
     /** Id de secção: letras minúsculas e hífenes (ex.: "frutas-legumes"). */
     static final String CATEGORY_ID = "[a-z][a-z-]{1,29}";
 
+    /** Preços da lista: estimados (de todos) ou os da casa. */
+    static final String PRICE_MODE = "ESTIMATED|OWN";
+
     // ---------- Pedidos ----------
 
     /**
      * storeId opcional: lista só desse mercado (o ícone passa a ser o logótipo).
-     * savedListId opcional: começa com os itens de uma "lista base" guardada.
+     * savedListId opcional: começa com os itens de um grupo (lista base guardada).
+     * priceMode opcional: "ESTIMATED" (predefinido) ou "OWN".
      */
     public record CreateListRequest(@NotBlank @Size(max = 80) String name, @Size(max = 8) String emoji, Long storeId,
-                                    Long savedListId) {
+                                    Long savedListId, @Pattern(regexp = PRICE_MODE) String priceMode) {
     }
 
     /** Campos nulos não mudam; clearStore = true volta ao ícone genérico. */
     public record UpdateListRequest(@Size(max = 80) String name, @Size(max = 8) String emoji, Long storeId,
-                                    Boolean clearStore) {
+                                    Boolean clearStore, @Pattern(regexp = PRICE_MODE) String priceMode) {
     }
 
     public record CreateItemRequest(
@@ -74,8 +78,9 @@ public final class ListDtos {
 
     // ---------- Respostas ----------
 
+    /** priceMode: "ESTIMATED" ou "OWN". */
     public record ListSummaryDto(Long id, String name, String emoji, Long storeId, long itemCount,
-                                 long checkedCount, Instant createdAt) {
+                                 long checkedCount, Instant createdAt, String priceMode) {
     }
 
     public record ItemDto(
@@ -107,6 +112,7 @@ public final class ListDtos {
                               BigDecimal lineTotal, String category, boolean storeBrand) {
     }
 
-    public record ListDetailDto(Long id, String name, String emoji, Long storeId, List<ItemDto> items) {
+    public record ListDetailDto(Long id, String name, String emoji, Long storeId, String priceMode,
+                                List<ItemDto> items) {
     }
 }

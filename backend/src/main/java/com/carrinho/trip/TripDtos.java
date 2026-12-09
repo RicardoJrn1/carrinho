@@ -4,6 +4,8 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 
+import jakarta.validation.constraints.DecimalMax;
+import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotNull;
 
 public final class TripDtos {
@@ -11,19 +13,36 @@ public final class TripDtos {
     private TripDtos() {
     }
 
-    /** storeId nulo = finalizar os itens riscados que estão "sem mercado". */
-    public record CheckoutRequest(Long storeId) {
+    /**
+     * storeId nulo = finalizar os itens riscados que estão "sem mercado".
+     * amount: valor das compras, se for diferente da soma dos itens (ex.: corrigido pelo talão). Nulo = a soma.
+     * donation: doação feita na caixa (soma ao total pago). Nulo ou 0 = sem doação.
+     */
+    public record CheckoutRequest(Long storeId,
+                                  @DecimalMin("0") @DecimalMax("99999") BigDecimal amount,
+                                  @DecimalMin("0") @DecimalMax("9999") BigDecimal donation) {
+    }
+
+    /** Corrigir uma compra no histórico. Campos nulos não mudam; donation = 0 tira a doação. */
+    public record UpdateTripRequest(@DecimalMin("0") @DecimalMax("99999") BigDecimal amount,
+                                    @DecimalMin("0") @DecimalMax("9999") BigDecimal donation) {
     }
 
     public record TripItemDto(String name, BigDecimal quantity, String unit, BigDecimal unitPrice,
                               BigDecimal lineTotal) {
     }
 
-    public record TripSummaryDto(Long id, Long storeId, String userName, BigDecimal total, int itemCount,
-                                 Instant purchasedAt) {
+    /** total = o que se pagou (inclui a doação). */
+    public record TripSummaryDto(Long id, Long storeId, String userName, BigDecimal total, BigDecimal donation,
+                                 int itemCount, Instant purchasedAt) {
     }
 
-    public record TripDetailDto(Long id, Long storeId, String userName, BigDecimal total, Instant purchasedAt,
+    /**
+     * total = o que se pagou; amount = valor das compras (total sem a doação);
+     * itemsTotal = soma dos preços dos itens (se amount for diferente, foi corrigido à mão).
+     */
+    public record TripDetailDto(Long id, Long storeId, String userName, BigDecimal total, BigDecimal amount,
+                                BigDecimal itemsTotal, BigDecimal donation, Instant purchasedAt,
                                 List<TripItemDto> items) {
     }
 

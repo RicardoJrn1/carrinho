@@ -105,6 +105,7 @@ export default function HistoryPage() {
                       <span className="block truncate font-strong">{store.name}</span>
                       <span className="block text-xs font-meta text-fg-3">
                         {formatShortDate(t.purchasedAt)} · {plural(t.itemCount, "item", "itens")}{t.userName && ` · ${t.userName}`}
+                        {t.donation != null && ` · doação ${formatEuro(t.donation)}`}
                       </span>
                     </span>
                     <span className="heading text-lg tabular-nums">{formatEuro(t.total)}</span>

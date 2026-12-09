@@ -49,3 +49,9 @@ export function greeting(date = new Date()) {
   if (h < 20) return "Boa tarde";
   return "Boa noite";
 }
+
+/** ["Ana"] → "Ana"; ["Ana", "Rui"] → "Ana e Rui"; ["Ana", "Rui", "Eva"] → "Ana, Rui e Eva" */
+export function joinNames(names = []) {
+  if (names.length <= 1) return names[0] ?? "";
+  return `${names.slice(0, -1).join(", ")} e ${names[names.length - 1]}`;
+}

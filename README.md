@@ -52,6 +52,7 @@ Backend com `SPRING_PROFILES_ACTIVE=prod` e as variáveis:
 | `DATABASE_URL`, `DATABASE_USER`, `DATABASE_PASSWORD` | PostgreSQL |
 | `JWT_SECRET` | segredo dos tokens (mín. 32 caracteres aleatórios) — **obrigatório mudar** |
 | `CORS_ORIGINS` | domínio do site, ex.: `https://carrinho.pt` |
+| `PRICE_ADMINS` | (opcional) nomes de utilizador que gerem os preços estimados, separados por vírgulas — por omissão `ricardo,fabricio` |
 
 Frontend: `BACKEND_URL` e `NEXT_PUBLIC_SITE_URL` (ver `frontend/.env.example`).
 
@@ -70,8 +71,8 @@ family/    Família/casa, código de convite, membros
 store/     Mercados (globais + personalizados por família)
 list/      Listas e itens (adicionar, riscar, mover de mercado, preço)
 trip/      "Finalizar compra": histórico de compras e estatísticas de gastos
-savedlist/ Listas base guardadas (uma por mercado) para começar listas novas
-price/     Histórico de preços: estimativas e comparação entre mercados
+savedlist/ Grupos: listas base com nome (até 5 por casa) para começar listas novas
+price/     Preços da casa (histórico), preços estimados (de todos) e comparação entre mercados
 config/    Segurança, CORS, propriedades, mercados pré-carregados (StoreSeeder)
 common/    Erros da API, utilizador atual, utilitários de texto
 ```
@@ -132,18 +133,21 @@ Todas as rotas (exceto `/api/auth/*`) exigem `Authorization: Bearer <token>`.
 | PUT | `/api/families/me/budget` | Qualquer membro: orçamento mensal (`{ monthlyBudget }`; `null`/0 tira) |
 | POST/DELETE | `/api/families/members/{id}/approve`, `/api/families/members/{id}` | Só o responsável: aprovar / recusar ou remover membro |
 | GET/POST | `/api/stores` | Mercados visíveis / criar mercado da família |
-| GET/POST | `/api/lists` | Listas da família / criar |
-| GET/PATCH/DELETE | `/api/lists/{id}` | Detalhe (itens com estimativa de preço) / renomear / eliminar |
+| GET/POST | `/api/lists` | Listas da família / criar (`priceMode`: `ESTIMATED` ou `OWN`) |
+| GET/PATCH/DELETE | `/api/lists/{id}` | Detalhe (itens com estimativa de preço) / renomear ou mudar `priceMode` / eliminar |
 | POST | `/api/lists/{id}/items` | Adicionar item |
-| PATCH/DELETE | `/api/items/{id}` | Editar (riscar, preço, quantidade, mercado, `category`/`clearCategory`, `storeBrand`, `listId` para passar a outra lista) / remover |
-| POST | `/api/lists/{id}/checkout` | Finalizar compra num mercado (`{ storeId }`) |
+| PATCH/DELETE | `/api/items/{id}` | Editar (riscar, preço, quantidade, mercado, `category`/`clearCategory`, `storeBrand`, `listId` para passar a outra lista) / remover. Numa lista "sem preferência", um item riscado com mercado passa para a lista desse mercado |
+| POST | `/api/lists/{id}/checkout` | Finalizar compra num mercado (`{ storeId, amount?, donation? }`: valor do talão corrigido e doação) |
 | POST | `/api/trips/{id}/undo` | Desfazer uma compra: os itens voltam riscados à lista (`{ listId }`) |
 | GET | `/api/trips`, `/api/trips/{id}` | Histórico de compras |
+| PATCH | `/api/trips/{id}` | Corrigir uma compra (`{ amount, donation }`) |
 | GET | `/api/stats` | Gastos do mês, últimos 6 meses (`months`), orçamento, por mercado e previsão da próxima ida |
-| GET | `/api/prices?q=` | Último preço de cada produto em cada mercado |
+| GET | `/api/prices?q=&source=` | Último preço de cada produto em cada mercado (`source`: `own` = da casa, `estimated` = estimados, `mixed`) |
+| GET | `/api/prices/settings` | Se o utilizador gere os preços estimados, e quem os gere |
 | GET | `/api/items/open` | Resumo dos itens em todas as listas da família (aviso de item noutro mercado) |
-| POST | `/api/lists/{id}/save` | Guarda a lista como "lista base" do seu mercado (substitui a anterior) |
-| GET | `/api/saved-lists` | Listas base guardadas; ao criar uma lista use `savedListId` para copiar os itens |
+| POST | `/api/lists/{id}/save` | Guarda a lista num grupo (`{ savedListId }` substitui os itens dele; `{ name }` cria um grupo novo) |
+| GET | `/api/saved-lists` | Grupos; ao criar uma lista use `savedListId` para copiar os itens |
+| PATCH/DELETE | `/api/saved-lists/{id}` | Mudar o nome de um grupo (`{ name }`) / apagá-lo |
 
 ### Tipos de lista
 
@@ -165,19 +169,40 @@ Na barra de adicionar há um botão de grelha que abre o catálogo de essenciais
 
 Para acrescentar ou mudar itens, edite `frontend/src/lib/catalog.js`. Os sinónimos servem só para a pesquisa: "macarrão" encontra as massas e "presunto" encontra o fiambre.
 
-### Lista base
+### Grupos (listas base com nome)
 
-No menu ⋯ de uma lista: **Guardar como lista base**. Fica uma por mercado (e uma para "sem preferência"); guardar de novo substitui. Ao criar uma lista nova desse mercado, a app pergunta **"Usar a última lista guardada?"** e copia os itens (por marcar, com o último preço de cada um nesse mercado).
+Até **5 grupos por casa** (ex.: «Semana», «Mês», «Churrasco»), cada um com os seus itens.
+- **Guardar:** no menu ⋯ de uma lista → **Guardar num grupo…**. Escolhe-se um grupo (os itens dele são substituídos pelos da lista) ou **Novo grupo**, com nome. Por omissão vem escolhido o último grupo guardado do mesmo mercado.
+- **Usar:** ao criar uma lista, em **Começar com** escolhe-se "Lista vazia" ou um grupo. Os itens são copiados por marcar, com o preço de cada um nesse mercado.
+- **Mudar o nome e apagar:** no próprio ecrã de guardar, ou em Família → **Grupos**. Apagar um grupo não mexe nas listas já criadas.
+- Código: `savedlist/SavedListService.java` (limite `MAX_GROUPS`) e `components/lists/GroupsSheet.js`.
 
-### Preços lembrados por mercado
+### Preços: estimados ou os nossos
 
-O preço escrito num item fica guardado como **o preço desse produto nesse mercado** até ser mudado. Não é preciso finalizar a compra.
-- Ao adicionar o produto nesse mercado (à mão, pelos essenciais ou pela lista base), o item já vem com esse preço. Se o preço era ao kg, a unidade também vem.
-- Ao mudar um item de mercado, passa a ter o último preço do mercado novo; se não houver, mostra a estimativa "~".
-- Corrigir o preço no mesmo dia substitui o anterior. Num outro dia, cria um registo novo, e o histórico fica na página Preços.
+Ao criar uma lista (ou em ⋯ → Editar lista) escolhe-se **Preços**:
+- **Estimados** (por omissão): os preços são iguais para todos os utilizadores da app e só os gestores os mudam (`PRICE_ADMINS`, por omissão os utilizadores `ricardo` e `fabricio`; quem entra só com o código da família nunca é gestor).
+  - Um preço escrito por um gestor numa destas listas atualiza o preço estimado desse produto nesse mercado, para todos.
+  - Um preço escrito por outra pessoa fica só nesse item, não muda os estimados.
+  - Os mercados criados por uma família não têm preços estimados: aí o preço fica guardado na casa.
+- **Os nossos:** cada preço escrito fica guardado como **o preço desse produto nesse mercado para a casa**. Quando a casa ainda não tem preço para um produto, usa-se o estimado.
+- Na primeira vez que o backend arranca sem preços estimados, eles são preenchidos com os últimos preços guardados nas casas dos gestores (`price/ReferencePriceSeeder.java`).
+- A página Preços tem dois separadores: **Estimados** e **Da casa**.
+
+Em qualquer dos modos:
+- Ao adicionar o produto nesse mercado (à mão, pelos essenciais ou por um grupo), o item já vem com o preço. Se o preço era ao kg, a unidade também vem.
+- Ao mudar um item de mercado, passa a ter o preço do mercado novo; se não houver, mostra a estimativa "~".
+- Nos preços da casa, corrigir o preço no mesmo dia substitui o anterior. Num outro dia, cria um registo novo, e o histórico fica na página Preços.
 - Ao guardar um preço, se outro mercado foi mais barato da última vez, aparece o aviso **"Há mais barato"**, com a opção **Guardar mesmo assim**.
 
-Código: `PriceService.remember` / `lastAt` (backend) e `ItemSheet.js` (aviso).
+Código: `PriceService.remember` / `lastAt` / `lookup`, `PriceAdmins` e `ReferencePrice` (backend); `ItemSheet.js` e `ListFormSheet.js` (frontend).
+
+### Finalizar a compra
+
+- **Corrigir o valor:** se o talão não bate certo com a soma dos itens, toque em **Corrigir** e escreva o valor do talão. A diferença aparece logo abaixo.
+- **Doação na caixa:** Nenhuma, 1 €, 2 €, 5 € ou **Outro** (qualquer valor). Soma-se ao **Total pago**.
+- Ao guardar aparece uma pequena animação (um visto e o total), que dura menos de 2 segundos e respeita "reduzir movimento" do telemóvel (`components/items/CheckoutDone.js`).
+- Depois, no histórico, o talão mostra a soma dos itens, o valor corrigido e a doação. **Corrigir valor ou doação** permite mudá-los mais tarde.
+- Os gastos, o orçamento e a "previsão" contam o total pago (compras + doação).
 
 ### Apagar um item
 
@@ -196,15 +221,20 @@ Os itens aparecem arrumados pela ordem em que se percorre um supermercado: fruta
 - **Ligar e desligar:** em ⋯ → **Agrupar por secção da loja**. É uma preferência de cada telemóvel.
 - **Código:** `sectionOf(nome, categoria)` em `lib/catalog.js`. Para acrescentar palavras-chave, edite `keywords` de cada secção.
 
-### Detalhes ao pôr no carrinho
+### Detalhes ao adicionar
 
-Ao riscar um item, abrem logo os detalhes, para anotar o preço, a secção ou a marca branca. Desliga-se em ⋯ → **Abrir detalhes ao pôr no carrinho** (preferência de cada telemóvel).
+Ao adicionar um item escrito na barra, abrem logo os detalhes, já com o preço que houver e a quantidade, para confirmar ou corrigir (botão **Concluir**). Os itens tocados nos essenciais entram direto.
+
+**Riscar só risca:** tocar no círculo põe o item no carrinho, sem abrir nada. Para mudar o preço depois, toque no nome do item.
+
+Desliga-se em ⋯ → **Abrir detalhes ao adicionar** (preferência de cada telemóvel).
 
 ### Itens "sem preferência"
 
 Itens sem mercado escolhido (numa lista 🛒) aparecem **em todas as listas de mercado**, na sua secção (ex.: "Pão" em Padaria), com destaque: moldura tracejada e "Sem preferência · lista «…»". Também aparecem nos separadores de mercado de uma lista 🛒.
 - **Tocar no círculo** ("comprar aqui") transfere o item para este mercado: fica riscado em "No carrinho", muda para esta lista e entra nesta compra. Deixa de aparecer como "sem preferência" nos outros mercados. O preço que já tinha mantém-se e fica a ser o preço deste mercado.
 - **Tocar no nome** abre a lista de onde vem.
+- **Comprado num mercado, numa lista 🛒:** ao riscar um item com mercado escolhido (ex.: Mercadona), ele passa sozinho para a lista mais recente desse mercado, se houver. Aparece o aviso «X passou para a lista Y», com **Abrir**. Assim, no total da página inicial, cada mercado aparece uma só vez. Se não houver lista desse mercado, o item fica onde está.
 
 ### Marca branca
 
@@ -268,7 +298,7 @@ Ao mudar a lógica do `public/sw.js`, aumente `VERSION` nesse ficheiro.
 
 ### Como funciona a "previsão"
 
-1. Na lista, anota o preço de um item (ex.: leite 0,89 €). O preço fica logo guardado para esse mercado (`price_record`).
+1. Na lista, anota o preço de um item (ex.: leite 0,89 €). O preço fica logo guardado para esse mercado: na casa (`price_record`), numa lista com "os nossos" preços, ou nos preços estimados (`reference_price`), se for um gestor numa lista com preços estimados.
 2. Na próxima vez que adicionar "leite" nesse mercado, o item já vem a 0,89 €. Noutro mercado sem preço, aparece **~0,89 €** (estimativa).
 3. O "Previsto" da lista só leva "~" quando inclui estimativas.
 4. Cada mercado mostra **"costuma gastar X"** = média das últimas 3 compras lá.

@@ -39,6 +39,13 @@ public class ShoppingList {
     @JoinColumn(name = "store_id")
     private Store store;
 
+    /**
+     * Preços da lista: "ESTIMATED" (preços estimados, de todos) ou "OWN" (os da casa).
+     * Nulo = estimados (listas antigas). Ver {@link com.carrinho.price.PriceMode}.
+     */
+    @Column(length = 10)
+    private String priceMode;
+
     @Column(nullable = false)
     private Instant createdAt = Instant.now();
 
@@ -51,5 +58,7 @@ public class ShoppingList {
     public void setEmoji(String emoji) { this.emoji = emoji; }
     public Store getStore() { return store; }
     public void setStore(Store store) { this.store = store; }
+    public String getPriceMode() { return priceMode; }
+    public void setPriceMode(String priceMode) { this.priceMode = priceMode; }
     public Instant getCreatedAt() { return createdAt; }
 }

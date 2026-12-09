@@ -20,7 +20,7 @@ import { comparableByBase, formatPack } from "@/lib/unitPrice";
  *
  * duplicate: { name, targetStoreId, listId, matches: [{ id, name, quantity, unit, storeId, checked, listId, listName }] }
  */
-export default function DuplicateSheet({ duplicate: open, stores, onConfirm, onMove, onCancel }) {
+export default function DuplicateSheet({ duplicate: open, stores, priceSource = "mixed", onConfirm, onMove, onCancel }) {
   // Guarda o último aviso para o conteúdo não desaparecer durante a animação de fecho.
   const [data, setData] = useState(null);
   useEffect(() => {
@@ -69,6 +69,7 @@ export default function DuplicateSheet({ duplicate: open, stores, onConfirm, onM
           </ul>
 
           <PriceComparison
+            priceSource={priceSource}
             name={data.name}
             storeIds={[data.targetStoreId, ...data.matches.map((m) => m.storeId)]}
             stores={stores}
@@ -98,8 +99,8 @@ export default function DuplicateSheet({ duplicate: open, stores, onConfirm, onM
  * Último preço anotado em cada mercado envolvido (guardado ao escrever o preço num item)
  * e quanto se poupa no mais barato. Não aparece se ainda não houver preços.
  */
-function PriceComparison({ name, storeIds, stores }) {
-  const { data: products } = usePrices(name);
+function PriceComparison({ name, storeIds, stores, priceSource }) {
+  const { data: products } = usePrices(name, priceSource);
   const key = normalizeName(name);
   const product = products?.find((p) => p.key === key);
   const ids = [...new Set(storeIds.filter((id) => id != null))];
