@@ -8,6 +8,7 @@ import MoneyInput, { toCents } from "@/components/ui/MoneyInput";
 import { useToast } from "@/components/ui/Toast";
 import { api } from "@/lib/api";
 import { formatEuro } from "@/lib/format";
+import { t } from "@/lib/i18n";
 
 /** Definir (ou tirar) o orçamento mensal da casa. É partilhado por toda a família. */
 export default function BudgetSheet({ open, onClose, current }) {
@@ -25,7 +26,7 @@ export default function BudgetSheet({ open, onClose, current }) {
     try {
       await api("/api/families/me/budget", { method: "PUT", body: { monthlyBudget: value } });
       await Promise.all([mutate("/api/stats"), mutate("/api/families/me")]);
-      toast(value ? `Orçamento: ${formatEuro(value)} por mês` : "Orçamento retirado");
+      toast(value ? `Orçamento: ${formatEuro(value)} por mês` : t("Orçamento retirado"));
       onClose();
     } catch (e) {
       toast(e.message, "error");
@@ -43,16 +44,17 @@ export default function BudgetSheet({ open, onClose, current }) {
         className="space-y-4"
       >
         <p className="text-sm text-fg-2">
-          Quanto querem gastar por mês em compras? A app avisa quando chegarem aos 80% e ao finalizar uma compra
-          que passe o limite. Vale para toda a família.
+          {t(
+            "Quanto querem gastar por mês em compras? A app avisa quando chegarem aos 80% e ao finalizar uma compra que passe o limite. Vale para toda a família.",
+          )}
         </p>
-        <MoneyInput label="Por mês" value={cents} onChange={setCents} hint="Escreva só os números: 40000 = 400,00 €" />
+        <MoneyInput label="Por mês" value={cents} onChange={setCents} hint={t("Escreva só os números: 40000 = 400,00 €")} />
         <Button type="submit" className="w-full" loading={busy} disabled={!cents}>
-          Guardar
+          {t("Guardar")}
         </Button>
         {current != null && (
           <Button type="button" variant="ghost" className="w-full" disabled={busy} onClick={() => save(null)}>
-            Tirar orçamento
+            {t("Tirar orçamento")}
           </Button>
         )}
       </form>

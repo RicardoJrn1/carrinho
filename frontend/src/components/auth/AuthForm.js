@@ -6,12 +6,14 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/context/AuthContext";
+import LanguagePicker from "@/components/settings/LanguagePicker";
 import BrandMark from "@/components/ui/BrandMark";
+import { msg, t } from "@/lib/i18n";
 import FamilyCodeForm from "./FamilyCodeForm";
 import PasswordForm from "./PasswordForm";
 
 const METHODS = [
-  { key: "senha", label: "Utilizador e senha", icon: UserRound },
+  { key: "senha", label: msg("Utilizador e senha"), icon: UserRound },
   { key: "codigo", label: "Código da família", icon: KeyRound },
 ];
 
@@ -52,7 +54,7 @@ export default function AuthForm({ mode }) {
             ? "Comece a organizar as compras da família."
             : byCode
               ? "Use o código que recebeu e o seu nome."
-              : "Entre para ver as vossas listas."}
+              : t("Entre para ver as vossas listas.")}
         </p>
       </motion.div>
 
@@ -64,7 +66,7 @@ export default function AuthForm({ mode }) {
       >
         {removed && (
           <p className="mb-4 rounded-control bg-highlight p-3 text-sm text-fg-2">
-            Foi removido(a) da família por quem a gere. Para voltar, peça um novo convite.
+            {t("Foi removido(a) da família por quem a gere. Para voltar, peça um novo convite.")}
           </p>
         )}
         {!isRegister && (
@@ -87,7 +89,7 @@ export default function AuthForm({ mode }) {
                   />
                 )}
                 <Icon className="relative h-4 w-4 shrink-0" />
-                <span className="relative leading-tight">{label}</span>
+                <span className="relative leading-tight">{t(label)}</span>
               </button>
             ))}
           </div>
@@ -115,6 +117,10 @@ export default function AuthForm({ mode }) {
           {isRegister ? "Entrar" : "Criar conta"}
         </Link>
       </p>
+
+      <div className="mt-4">
+        <LanguagePicker compact />
+      </div>
     </div>
   );
 }

@@ -2,6 +2,7 @@ import localFont from "next/font/local";
 import ServiceWorker from "@/components/layout/ServiceWorker";
 import { ActivityProvider } from "@/context/ActivityContext";
 import { AuthProvider } from "@/context/AuthContext";
+import { LanguageProvider } from "@/context/LanguageContext";
 import { ThemeProvider } from "@/context/ThemeContext";
 import { SITE } from "@/lib/site";
 import { DEFAULT_THEME, themeBootScript } from "@/lib/theme";
@@ -63,7 +64,9 @@ export default function RootLayout({ children }) {
       <body className="antialiased">
         <ThemeProvider>
           <ActivityProvider>
-            <AuthProvider>{children}</AuthProvider>
+            <AuthProvider>
+              <LanguageProvider>{children}</LanguageProvider>
+            </AuthProvider>
           </ActivityProvider>
         </ThemeProvider>
         <ServiceWorker />

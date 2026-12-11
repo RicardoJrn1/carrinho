@@ -12,8 +12,6 @@ import com.carrinho.common.CurrentUser;
 import com.carrinho.price.PriceDtos.PriceSettingsDto;
 import com.carrinho.price.PriceDtos.ProductPricesDto;
 import com.carrinho.price.PriceService.Source;
-import com.carrinho.user.User;
-import com.carrinho.user.UserRepository;
 
 @RestController
 @RequestMapping("/api/prices")
@@ -21,13 +19,11 @@ public class PriceController {
 
     private final PriceService priceService;
     private final PriceAdmins admins;
-    private final UserRepository users;
     private final CurrentUser currentUser;
 
-    public PriceController(PriceService priceService, PriceAdmins admins, UserRepository users, CurrentUser currentUser) {
+    public PriceController(PriceService priceService, PriceAdmins admins, CurrentUser currentUser) {
         this.priceService = priceService;
         this.admins = admins;
-        this.users = users;
         this.currentUser = currentUser;
     }
 
@@ -45,15 +41,10 @@ public class PriceController {
                 .toList();
     }
 
-    /** Se o utilizador pode alterar os preços estimados, e quem os gere. */
+    /** Se o utilizador é administrador (pode alterar os preços estimados). Os nomes dos administradores não saem daqui. */
     @GetMapping("/settings")
     @Transactional(readOnly = true)
     public PriceSettingsDto settings() {
-        List<String> managers = users.findByUsernameIn(admins.usernames()).stream()
-                .filter(admins::isAdmin)
-                .map(User::getName)
-                .sorted()
-                .toList();
-        return new PriceSettingsDto(admins.isAdmin(currentUser.get()), managers);
+        return new PriceSettingsDto(admins.isAdmin(currentUser.get()));
     }
 }

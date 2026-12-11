@@ -15,6 +15,7 @@ import java.util.Optional;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.carrinho.common.ApiException;
 import com.carrinho.common.TextUtils;
 import com.carrinho.family.Family;
 import com.carrinho.list.ShoppingList;
@@ -64,11 +65,14 @@ public class PriceService {
     private final PriceRecordRepository records;
     private final ReferencePriceRepository references;
     private final PriceAdmins admins;
+    private final TypicalPrices typical;
 
-    public PriceService(PriceRecordRepository records, ReferencePriceRepository references, PriceAdmins admins) {
+    public PriceService(PriceRecordRepository records, ReferencePriceRepository references, PriceAdmins admins,
+                        TypicalPrices typical) {
         this.records = records;
         this.references = references;
         this.admins = admins;
+        this.typical = typical;
     }
 
     // ---------- Guardar ----------
@@ -136,6 +140,23 @@ public class PriceService {
         references.save(price);
     }
 
+    /**
+     * Grava um preço estimado vindo de uma nota de compras (importação na Administração).
+     * Quem chama já confirmou que é administrador e que o mercado é dos predefinidos.
+     * Devolve true se o produto ainda não tinha preço estimado nesse mercado.
+     */
+    @Transactional
+    public boolean importReference(User actor, String productName, Store store, BigDecimal unitPrice, String unit,
+                                   BigDecimal packSize, String packUnit, boolean storeBrand) {
+        String key = TextUtils.normalize(productName);
+        if (key.isEmpty()) {
+            throw ApiException.badRequest("Nome do produto inválido: " + productName);
+        }
+        boolean created = references.findByProductKeyAndStoreId(key, store.getId()).isEmpty();
+        rememberReference(actor, key, productName.trim(), store, unitPrice, unit, packSize, packUnit, storeBrand);
+        return created;
+    }
+
     /** Quem gere os preços estimados (pode alterá-los). */
     public boolean isAdmin(User user) {
         return admins.isAdmin(user);
@@ -167,19 +188,21 @@ public class PriceService {
 
     /**
      * Prepara estimativas para vários produtos de uma só vez (conforme a lista).
-     * Prioridade: preço no mesmo mercado; senão, o último preço em qualquer mercado.
+     * Prioridade: preço no mesmo mercado; senão, o último preço em qualquer mercado;
+     * sem nenhum preço guardado, o preço médio do produto ({@link TypicalPrices}).
      */
     @Transactional(readOnly = true)
     public EstimateLookup lookup(ShoppingList list, Collection<String> productNames) {
         List<String> keys = productNames.stream().map(TextUtils::normalize).distinct().toList();
         if (keys.isEmpty()) {
-            return new EstimateLookup(Map.of(), Map.of());
+            return new EstimateLookup(Map.of(), Map.of(), typical);
         }
         Map<String, List<KnownPrice>> estimated = groupByKey(references.findLatestFirst(keys));
         if (PriceMode.of(list) == PriceMode.OWN) {
-            return new EstimateLookup(groupByKey(records.findLatestFirst(list.getFamily().getId(), keys)), estimated);
+            return new EstimateLookup(groupByKey(records.findLatestFirst(list.getFamily().getId(), keys)), estimated,
+                    typical);
         }
-        return new EstimateLookup(estimated, Map.of());
+        return new EstimateLookup(estimated, Map.of(), typical);
     }
 
     /** Lista de produtos com o último preço em cada mercado. */
@@ -246,10 +269,27 @@ public class PriceService {
 
         private final Map<String, List<KnownPrice>> primary;
         private final Map<String, List<KnownPrice>> fallback;
+        private final TypicalPrices typical;
 
-        EstimateLookup(Map<String, List<KnownPrice>> primary, Map<String, List<KnownPrice>> fallback) {
+        EstimateLookup(Map<String, List<KnownPrice>> primary, Map<String, List<KnownPrice>> fallback,
+                       TypicalPrices typical) {
             this.primary = primary;
             this.fallback = fallback;
+            this.typical = typical;
+        }
+
+        /**
+         * Estimativa para um item (unit = unidade do item). O preço médio só conta se for na mesma unidade
+         * do item, ou se o item ainda não tem unidade (como ao adotar um preço guardado: bananas ao kg).
+         */
+        public Optional<Estimate> estimate(String productName, Long storeId, String unit) {
+            Optional<Estimate> known = estimate(productName, storeId);
+            if (known.isPresent() || typical == null) {
+                return known;
+            }
+            return typical.find(productName)
+                    .filter(p -> unit == null || sameUnit(unit, p.unit()))
+                    .map(p -> new Estimate(p.price(), null, false, true));
         }
 
         public Optional<Estimate> estimate(String productName, Long storeId) {
@@ -260,7 +300,7 @@ public class PriceService {
                 for (List<KnownPrice> source : List.of(first, second)) {
                     for (KnownPrice r : source) {
                         if (r.getStore() != null && Objects.equals(r.getStore().getId(), storeId)) {
-                            return Optional.of(new Estimate(r.getUnitPrice(), storeId, false));
+                            return Optional.of(new Estimate(r.getUnitPrice(), storeId, false, false));
                         }
                     }
                 }
@@ -272,7 +312,7 @@ public class PriceService {
             KnownPrice latest = any.get(0);
             Long latestStore = latest.getStore() != null ? latest.getStore().getId() : null;
             boolean other = storeId != null && !Objects.equals(storeId, latestStore);
-            return Optional.of(new Estimate(latest.getUnitPrice(), latestStore, other));
+            return Optional.of(new Estimate(latest.getUnitPrice(), latestStore, other, false));
         }
     }
 }

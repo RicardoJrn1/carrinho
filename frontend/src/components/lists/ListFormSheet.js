@@ -9,8 +9,9 @@ import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
 import ThemedIcon from "@/components/ui/ThemedIcon";
 import { useGroups, usePriceSettings, useSavedLists, useStores } from "@/hooks/useApi";
-import { capitalize, joinNames, plural } from "@/lib/format";
+import { plural } from "@/lib/format";
 import { sameGroup } from "@/lib/groups";
+import { t } from "@/lib/i18n";
 
 /**
  * Criar ou editar uma lista: nome, ícone, grupo e preços.
@@ -103,7 +104,7 @@ export default function ListFormSheet({ open, onClose, initial, groupId = null, 
         <div>
           <p className="text-sm font-strong text-fg-2">Mercado</p>
           <p className="mb-2 text-xs font-meta text-fg-3">
-            Escolha um mercado para uma lista só dele, ou «Sem preferência» para separar os itens por vários mercados.
+            {"Escolha um mercado para uma lista dos itens dele, ou 'Sem preferência' para separar os itens por vários mercados."}
           </p>
           <div className="grid grid-cols-4 gap-2">
             <IconOption selected={storeId === null} onClick={() => pick(null)} label="Sem preferência">
@@ -131,7 +132,7 @@ export default function ListFormSheet({ open, onClose, initial, groupId = null, 
             </div>
             {changesGroup && (
               <p className="mt-2 text-xs text-fg-3">
-                A lista e os itens dela passam para «{groups.find((g) => g.id === targetGroupId)?.name}».
+                {`A lista e os itens dela passam para '${groups.find((g) => g.id === targetGroupId)?.name}'.`}
               </p>
             )}
           </section>
@@ -139,7 +140,9 @@ export default function ListFormSheet({ open, onClose, initial, groupId = null, 
         {base && (
           <section>
             <p className="text-sm font-strong text-fg-2">Começar com</p>
-            <p className="mb-2 text-xs font-meta text-fg-3">A lista base guardada neste grupo para este mercado, ou uma lista vazia.</p>
+            <p className="mb-2 text-xs font-meta text-fg-3">
+              {t("A lista base guardada neste grupo para este mercado, ou uma lista vazia.")}
+            </p>
             <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Começar com">
               <Chip selected={useBase} onClick={() => setUseBase(true)}>
                 <Bookmark className="h-3.5 w-3.5 shrink-0" />
@@ -199,13 +202,12 @@ export default function ListFormSheet({ open, onClose, initial, groupId = null, 
 
 /** Explica de onde vêm os preços da lista e o que acontece aos que se anotam. */
 export function priceModeHint(mode, settings) {
-  const who = settings?.managers?.length ? joinNames(settings.managers.map(capitalize)) : "quem gere os preços";
   if (mode === "OWN") {
-    return "Os preços que anotar ficam guardados para a vossa casa. Onde ainda não houver, usa o preço estimado.";
+    return t("Os preços que anotar ficam guardados para a vossa casa. Onde ainda não houver, usa o preço estimado.");
   }
   return settings?.manager
-    ? "Preços iguais para todos. Os que anotar atualizam os preços estimados de toda a gente."
-    : `Preços iguais para todos, atualizados por ${who}. Os que anotar ficam só nesta lista.`;
+    ? t("Preços iguais para todos. Os que anotar atualizam os preços estimados de toda a gente.")
+    : t("Preços iguais para todos, atualizados pelo administrador. Os que anotar ficam só nesta lista.");
 }
 
 function Chip({ selected, onClick, children }) {

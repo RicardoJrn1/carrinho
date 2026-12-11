@@ -12,6 +12,7 @@ import ThemedIcon from "@/components/ui/ThemedIcon";
 import { useToast } from "@/components/ui/Toast";
 import { OPEN_ITEMS_KEY } from "@/hooks/useApi";
 import { api } from "@/lib/api";
+import { t } from "@/lib/i18n";
 import { findStore } from "@/lib/stores";
 import { outbox } from "@/lib/outbox";
 import { normalizeName } from "@/lib/text";
@@ -81,8 +82,8 @@ export default function QuickAddSheet({ open, onClose, initialName = "", lists =
       mutate(`/api/lists/${listId}`);
       toast(
         result.status === "queued"
-          ? `«${name}» guardado — vai para «${listName}» quando houver rede`
-          : `«${name}» adicionado a «${listName}»`,
+          ? t("'{name}' guardado — vai para '{list}' quando houver rede", { name, list: listName })
+          : `'${name}' adicionado a '${listName}'`,
         "success",
         { action: { label: "Abrir lista", onClick: () => router.push(`/app/lista/${listId}`) } },
       );
@@ -101,7 +102,7 @@ export default function QuickAddSheet({ open, onClose, initialName = "", lists =
           value={text}
           onChange={(e) => setText(e.target.value)}
           placeholder="Ex.: 2 leite"
-          hint="Pode pôr a quantidade à frente: «2 leite»"
+          hint={t("Pode pôr a quantidade à frente: '2 leite'")}
           maxLength={120}
           autoComplete="off"
         />
@@ -110,11 +111,15 @@ export default function QuickAddSheet({ open, onClose, initialName = "", lists =
           <p className="flex gap-2 rounded-control bg-warning-soft p-3 text-sm text-fg">
             <ThemedIcon emoji="⚠️" icon={TriangleAlert} iconClassName="mt-0.5 h-4 w-4 shrink-0 text-warning" />
             <span>
-              Já está em{" "}
-              {alreadyIn
-                .map((i) => `«${i.listName}» (${findStore(stores, i.storeId).name}${i.checked ? ", no carrinho" : ""})`)
-                .join(", ")}
-              . Pode adicionar na mesma.
+              {t("Já está em {lists}. Pode adicionar na mesma.", {
+                lists: alreadyIn
+                  .map((i) =>
+                    i.checked
+                      ? `'${i.listName}' (${findStore(stores, i.storeId).name}, no carrinho)`
+                      : `'${i.listName}' (${findStore(stores, i.storeId).name})`,
+                  )
+                  .join(", "),
+              })}
             </span>
           </p>
         )}
@@ -134,7 +139,7 @@ export default function QuickAddSheet({ open, onClose, initialName = "", lists =
               </Choice>
             ))}
             <Choice selected={target === NEW_LIST} onClick={() => setListChoice(NEW_LIST)}>
-              <Plus className="h-3.5 w-3.5" /> Nova lista «{newListName}»
+              <Plus className="h-3.5 w-3.5" /> {`Nova lista '${newListName}'`}
             </Choice>
           </div>
         </section>

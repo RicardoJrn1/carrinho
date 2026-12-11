@@ -14,6 +14,7 @@ import EmptyState from "@/components/ui/EmptyState";
 import { PageLoader } from "@/components/ui/Spinner";
 import { useGroups, useStats, useStores, useTrips } from "@/hooks/useApi";
 import { formatEuro, formatShortDate, plural } from "@/lib/format";
+import { t } from "@/lib/i18n";
 import { findStore } from "@/lib/stores";
 
 export default function HistoryPage() {
@@ -33,14 +34,14 @@ export default function HistoryPage() {
 
   return (
     <>
-      <PageHeader subtitle="Quanto gastaram" title="Gastos" />
+      <PageHeader subtitle={t("Quanto gastaram")} title="Gastos" />
 
       {trips.length === 0 ? (
         <EmptyState
           emoji="🧾"
           icon={Receipt}
           title="Ainda sem compras"
-          text="Quando finalizar uma compra numa lista, o total e os preços aparecem aqui para servir de base à próxima vez."
+          text={t("Quando finalizar uma compra numa lista, o total e os preços aparecem aqui para servir de base à próxima vez.")}
         >
           <div className="w-72 max-w-full rounded-card border border-line bg-surface p-4 text-left">
             <p className="text-sm font-strong text-fg-2">Orçamento mensal</p>
@@ -90,18 +91,18 @@ export default function HistoryPage() {
 
           <h2 className="mb-3 heading text-xl">Últimas compras</h2>
           <ul className="space-y-2">
-            {trips.map((t, i) => {
-              const store = findStore(stores, t.storeId);
-              const group = groupName(t.groupId);
+            {trips.map((trip, i) => {
+              const store = findStore(stores, trip.storeId);
+              const group = groupName(trip.groupId);
               return (
                 <motion.li
-                  key={t.id}
+                  key={trip.id}
                   initial={{ opacity: 0, x: -10 }}
                   animate={{ opacity: 1, x: 0 }}
                   transition={{ delay: Math.min(i, 10) * 0.04 }}
                 >
                   <button
-                    onClick={() => setOpenTrip(t)}
+                    onClick={() => setOpenTrip(trip)}
                     className="flex w-full items-center gap-3 rounded-control bg-surface p-3 text-left shadow-soft ring-1 ring-line/60 transition-transform active:scale-[0.98]"
                   >
                     <StoreBadge store={store} size={36} />
@@ -111,11 +112,11 @@ export default function HistoryPage() {
                         {group && <span className="font-meta text-fg-3"> · {group}</span>}
                       </span>
                       <span className="block text-xs font-meta text-fg-3">
-                        {formatShortDate(t.purchasedAt)} · {plural(t.itemCount, "item", "itens")}{t.userName && ` · ${t.userName}`}
-                        {t.donation != null && ` · doação ${formatEuro(t.donation)}`}
+                        {formatShortDate(trip.purchasedAt)} · {plural(trip.itemCount, "item", "itens")}{trip.userName && ` · ${trip.userName}`}
+                        {trip.donation != null && ` · doação ${formatEuro(trip.donation)}`}
                       </span>
                     </span>
-                    <span className="heading text-lg tabular-nums">{formatEuro(t.total)}</span>
+                    <span className="heading text-lg tabular-nums">{formatEuro(trip.total)}</span>
                     <ChevronRight className="h-4 w-4 text-fg-3" />
                   </button>
                 </motion.li>

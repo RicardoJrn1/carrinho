@@ -3,6 +3,7 @@
 import { motion } from "framer-motion";
 import StoreBadge from "@/components/stores/StoreBadge";
 import { formatEuro, formatShortDate } from "@/lib/format";
+import { t } from "@/lib/i18n";
 
 /** Resumo de gastos num mercado + previsão para a próxima ida. */
 export default function StoreStatsCard({ store, stats, share, index }) {
@@ -18,7 +19,7 @@ export default function StoreStatsCard({ store, stats, share, index }) {
         <div className="min-w-0 flex-1">
           <p className="truncate heading text-lg">{store.name}</p>
           <p className="text-xs font-meta text-fg-3">
-            {stats.tripCount} {stats.tripCount === 1 ? "compra" : "compras"} · última a {formatShortDate(stats.lastTripAt)}
+            {stats.tripCount} {stats.tripCount === 1 ? "compra" : "compras"} · {t("última a {date}", { date: formatShortDate(stats.lastTripAt) })}
           </p>
         </div>
         <div className="text-right">

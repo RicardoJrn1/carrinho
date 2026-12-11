@@ -67,6 +67,9 @@ public class ListItem {
     /** Marca branca (marca do próprio mercado). Coluna opcional: bases de dados antigas ficam com null = não. */
     private Boolean storeBrand;
 
+    /** Prioritário: essencial nesta compra (marcado no círculo do item). Coluna opcional: null = não. */
+    private Boolean priority;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "added_by_id")
     private User addedBy;
@@ -103,6 +106,8 @@ public class ListItem {
     public void setCategory(String category) { this.category = category; }
     public boolean isStoreBrand() { return Boolean.TRUE.equals(storeBrand); }
     public void setStoreBrand(boolean storeBrand) { this.storeBrand = storeBrand; }
+    public boolean isPriority() { return Boolean.TRUE.equals(priority); }
+    public void setPriority(boolean priority) { this.priority = priority; }
     /** Embalagem (ex.: 500 g) — os dois valores andam sempre juntos. */
     public void setPack(BigDecimal packSize, String packUnit) {
         this.packSize = packSize;

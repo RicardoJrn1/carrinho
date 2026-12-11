@@ -39,6 +39,7 @@ import { useListActions } from "@/hooks/useListActions";
 import { usePreference } from "@/hooks/usePreference";
 import { api } from "@/lib/api";
 import { formatEuro, plural } from "@/lib/format";
+import { t } from "@/lib/i18n";
 import { sameGroup, setActiveGroupId } from "@/lib/groups";
 import { findStore, storeKey } from "@/lib/stores";
 import { listToText, shareText } from "@/lib/shareList";
@@ -88,7 +89,7 @@ export default function ListPage() {
   );
   const onMoved = useCallback(
     (item, target) =>
-      toast(`«${item.name}» passou para a lista «${target.name}»`, "success", {
+      toast(t("'{name}' passou para a lista '{list}'", { name: item.name, list: target.name }), "success", {
         action: { label: "Abrir", onClick: () => router.push(`/app/lista/${target.id}`) },
       }),
     [toast, router],
@@ -271,7 +272,7 @@ export default function ListPage() {
         globalMutate((key) => typeof key === "string" && /^\/api\/(lists|items)/.test(key));
         const from = [...new Set(moving.map((m) => storeOf(m.storeId).name))].join(" e ");
         const to = targetStoreId != null ? `o ${storeOf(targetStoreId).name}` : "esta lista";
-        toast(`«${draft.name}» passou do ${from} para ${to}`);
+        toast(`'${draft.name}' passou do ${from} para ${to}`);
       } catch (e) {
         toast(e.message, "error");
       }
@@ -285,8 +286,14 @@ export default function ListPage() {
   // Mercado onde os novos itens entram (o da lista, ou o escolhido no logótipo da barra).
   const targetStoreId = isStoreList ? list.storeId : addStoreId;
 
-  /** Riscar / desriscar: só isso (os detalhes abrem ao adicionar, ou ao tocar no item). */
+  /** Pôr no carrinho / tirar (arrastar para a esquerda; ou o círculo de um item já no carrinho). */
   const toggleItem = (item) => actions.toggle(item);
+
+  /** Círculo do item: prioritário (⭐), essencial nesta compra. */
+  const togglePriority = (item) => actions.togglePriority(item);
+  /** Prioridade de um item "sem preferência": desta lista ou de outra. */
+  const togglePriorityNoPreference = (item) =>
+    String(item.listId) === String(list.id) ? actions.togglePriority(item) : actions.togglePriorityElsewhere(item);
 
   /** Item "sem preferência" comprado neste mercado: entra nesta compra. */
   const takeHere = (item) => actions.takeHere(item, viewStoreId);
@@ -297,10 +304,22 @@ export default function ListPage() {
     else router.push(`/app/lista/${item.listId}`);
   };
 
-  /** Apagar (a segurar o item, ou nos detalhes), com "Desfazer" no aviso. */
+  /** Apagar (arrastando o item para a direita, ou nos detalhes), com "Desfazer" no aviso. */
   const deleteItem = (item) => {
     actions.remove(item);
-    toast(`«${item.name}» apagado`, "success", { action: { label: "Desfazer", onClick: () => actions.restore(item) } });
+    toast(t("'{name}' apagado", { name: item.name }), "success", { action: { label: "Desfazer", onClick: () => actions.restore(item) } });
+  };
+
+  /** Apagar um item "sem preferência" mostrado nesta lista: se é de outra lista, apaga-o lá. */
+  const deleteNoPreference = (item) => {
+    if (String(item.listId) === String(list.id)) {
+      deleteItem(item);
+      return;
+    }
+    actions.removeElsewhere(item);
+    toast(t("'{name}' apagado da lista '{list}'", { name: item.name, list: item.listName }), "success", {
+      action: { label: "Desfazer", onClick: () => actions.restoreElsewhere(item) },
+    });
   };
 
   const checkoutGroup = groups.find((g) => g.key === checkoutKey);
@@ -311,7 +330,7 @@ export default function ListPage() {
     if (trip) {
       setCheckoutKey(null);
       setDone({ store: storeOf(storeId), total: trip.total });
-      toast(`Compra guardada · ${storeOf(storeId).name} · ${formatEuro(trip.total)}`, "success", {
+      toast(t("Compra guardada · {store} · {total}", { store: storeOf(storeId).name, total: formatEuro(trip.total) }), "success", {
         action: {
           label: "Desfazer",
           onClick: async () => {
@@ -347,7 +366,7 @@ export default function ListPage() {
       mutate();
       if (movesGroup) {
         globalMutate((key) => typeof key === "string" && /^\/api\/(lists|items\/open|groups)/.test(key));
-        toast(`A lista passou para o grupo «${listGroups.find((g) => g.id === groupId)?.name ?? ""}»`);
+        toast(t("A lista passou para o grupo '{name}'", { name: listGroups.find((g) => g.id === groupId)?.name ?? "" }));
       }
       return true;
     } catch (e) {
@@ -363,8 +382,11 @@ export default function ListPage() {
       const saved = await api(`/api/lists/${id}/save`, { method: "POST" });
       globalMutate(SAVED_LISTS_KEY);
       const where = list.storeId != null ? `do ${storeOf(list.storeId).name}` : "sem preferência";
+      const count = plural(saved.itemCount, "item", "itens");
       toast(
-        `Lista base ${where}${listGroup && listGroups.length > 1 ? ` em «${listGroup.name}»` : ""} guardada · ${plural(saved.itemCount, "item", "itens")}`,
+        listGroup && listGroups.length > 1
+          ? t("Lista base {where} em '{group}' guardada · {count}", { where, group: listGroup.name, count })
+          : t("Lista base {where} guardada · {count}", { where, count }),
       );
     } catch (e) {
       toast(e.message, "error");
@@ -442,8 +464,8 @@ export default function ListPage() {
           title="Lista vazia"
           text={
             isStoreList
-              ? `Escreva acima o que precisa no ${storeOf(list.storeId).name}, ou escolha dos essenciais.`
-              : "Escreva acima o que precisa, ou escolha dos essenciais. Toque no círculo para escolher o mercado de cada item."
+              ? t("Escreva acima o que precisa no {store}, ou escolha dos essenciais.", { store: storeOf(list.storeId).name })
+              : t("Escreva acima o que precisa, ou escolha dos essenciais. Toque no círculo para escolher o mercado de cada item.")
           }
         >
           <button
@@ -471,6 +493,7 @@ export default function ListPage() {
                 showHeader={!activeGroup && !isStoreList}
                 bySection={bySection}
                 onToggle={toggleItem}
+                onPriority={togglePriority}
                 onOpen={setEditing}
                 onDelete={deleteItem}
                 onCheckout={() => setCheckoutKey(g.key)}
@@ -478,11 +501,13 @@ export default function ListPage() {
                 currentListId={list.id}
                 onTakeHere={takeHere}
                 onOpenNoPreference={openNoPreference}
+                onDeleteNoPreference={deleteNoPreference}
+                onPriorityNoPreference={togglePriorityNoPreference}
                 highlightId={highlightId}
               />
             ))}
           </AnimatePresence>
-          <p className="text-center text-xs text-fg-3">Dica: segure um item para o apagar.</p>
+          <p className="text-center text-xs text-fg-3">{t("Deslize para a direita para apagar e para a esquerda para pôr no carrinho. O círculo marca como prioritário.")}</p>
         </motion.div>
       )}
 
@@ -503,8 +528,8 @@ export default function ListPage() {
           list.priceMode === "OWN"
             ? null
             : priceSettings?.manager
-              ? "Preço estimado: ao mudá-lo, atualiza o preço de todos."
-              : "Preço estimado: se o mudar, fica só nesta lista."
+              ? t("Preço estimado: ao mudá-lo, atualiza o preço de todos.")
+              : t("Preço estimado: se o mudar, fica só nesta lista.")
         }
         onClose={() => setEditing(null)}
         onSave={actions.update}
@@ -573,7 +598,7 @@ export default function ListPage() {
         onClose={() => setRenaming(false)}
         initial={listInfo}
         title="Editar lista"
-        submitLabel="Guardar"
+        submitLabel={t("Guardar")}
         onSubmit={renameList}
       />
 

@@ -5,6 +5,7 @@ import { CircleCheck, ShoppingBag } from "lucide-react";
 import ThemedIcon from "@/components/ui/ThemedIcon";
 import { SECTIONS, sectionOf } from "@/lib/catalog";
 import { formatEuro } from "@/lib/format";
+import { t } from "@/lib/i18n";
 import { computeTotals } from "@/lib/totals";
 import StoreBadge from "@/components/stores/StoreBadge";
 import ItemRow from "./ItemRow";
@@ -14,7 +15,8 @@ import ItemRow from "./ItemRow";
  * bySection: arruma os itens por secção da loja (frutas, padaria, talho…), pela ordem em que
  * se percorre o supermercado; os riscados ficam no fim, em "No carrinho".
  * noPreference: itens "sem preferência" (de qualquer lista da família) que podem ser comprados
- *   neste mercado — aparecem na sua secção, com destaque; tocar no círculo traz o item para esta compra.
+ *   neste mercado — aparecem na sua secção, com destaque; arrastar para a esquerda traz o item para esta compra.
+ * Gestos de cada item: ver ItemRow (direita apaga, esquerda carrinho, círculo = prioritário).
  */
 export default function StoreGroup({
   store,
@@ -24,6 +26,7 @@ export default function StoreGroup({
   bySection = false,
   storesById,
   onToggle,
+  onPriority,
   onOpen,
   onDelete,
   onCheckout,
@@ -31,6 +34,8 @@ export default function StoreGroup({
   currentListId,
   onTakeHere,
   onOpenNoPreference,
+  onDeleteNoPreference,
+  onPriorityNoPreference,
   highlightId = null,
 }) {
   const totals = computeTotals(items);
@@ -49,6 +54,8 @@ export default function StoreGroup({
       brandStore={brandOf(item)}
       highlighted={highlightId != null && String(item.id) === String(highlightId)}
       onToggle={onToggle}
+      onPriority={onPriority}
+      onSwipeCart={onToggle}
       onOpen={onOpen}
       onDelete={onDelete}
     />
@@ -61,14 +68,19 @@ export default function StoreGroup({
       noPreference
       origin={String(item.listId) !== String(currentListId) ? item.listName : null}
       onToggle={onTakeHere}
+      onSwipeCart={onTakeHere}
+      onPriority={onPriorityNoPreference}
       onOpen={onOpenNoPreference}
+      onDelete={onDeleteNoPreference}
     />
   );
   // Os "sem preferência" ficam misturados com os do mercado (na sua secção), mas com destaque.
   const noPreferenceIds = new Set(noPreference.map((i) => i.id));
   const render = (item) => (noPreferenceIds.has(item.id) ? renderNoPreference(item) : renderItem(item));
 
-  const toBuy = [...sorted.filter((i) => !i.checked), ...noPreference];
+  // Prioritários (⭐) primeiro, em cada secção.
+  const open = [...sorted.filter((i) => !i.checked), ...noPreference];
+  const toBuy = [...open.filter((i) => i.priority), ...open.filter((i) => !i.priority)];
   const inCart = sorted.filter((i) => i.checked);
   let rows = [...toBuy.map(render), ...inCart.map(renderItem)];
   if (bySection) {
@@ -77,7 +89,7 @@ export default function StoreGroup({
     if (sections.length > 1) {
       rows = [
         ...sections.flatMap(({ section, items: sectionItems }) => [
-          <SectionTitle key={`secao-${section.id}`} emoji={section.emoji} icon={section.icon} name={section.name} />,
+          <SectionTitle key={`secao-${section.id}`} emoji={section.emoji} icon={section.icon} name={t(section.name)} />,
           ...sectionItems.map(render),
         ]),
         ...(inCart.length

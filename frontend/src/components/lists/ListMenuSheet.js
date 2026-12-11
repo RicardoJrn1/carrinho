@@ -4,6 +4,7 @@ import { Bookmark, Copy, LayoutList, PanelBottomOpen, Pencil, Share2, Trash2 } f
 import { useState } from "react";
 import BottomSheet from "@/components/ui/BottomSheet";
 import Button from "@/components/ui/Button";
+import { t } from "@/lib/i18n";
 
 /**
  * Opções da lista: partilhar, agrupar por secção, editar, guardar como lista base, eliminar (com confirmação).
@@ -35,14 +36,14 @@ export default function ListMenuSheet({
       <div className="space-y-2">
         <div className="flex gap-2">
           <Button variant="soft" className="flex-1 justify-start" onClick={onShare}>
-            <Share2 className="h-5 w-5" /> Partilhar (WhatsApp…)
+            <Share2 className="h-5 w-5" /> {t("Partilhar (WhatsApp…)")}
           </Button>
           <Button variant="soft" size="icon" className="h-12 w-12" onClick={onCopy} aria-label="Copiar a lista como texto" title="Copiar texto">
             <Copy className="h-5 w-5" />
           </Button>
         </div>
 
-        <Switch icon={LayoutList} label="Agrupar por secção da loja" checked={bySection} onChange={onToggleSection} />
+        <Switch icon={LayoutList} label={t("Agrupar por secção da loja")} checked={bySection} onChange={onToggleSection} />
         <Switch
           icon={PanelBottomOpen}
           label="Abrir detalhes ao adicionar"
@@ -54,23 +55,23 @@ export default function ListMenuSheet({
           <Pencil className="h-5 w-5" /> Editar lista (nome, ícone, grupo, preços)
         </Button>
         <Button variant="soft" className="w-full justify-start" onClick={onSaveTemplate}>
-          <Bookmark className="h-5 w-5" /> Guardar como lista base
+          <Bookmark className="h-5 w-5" /> {t("Guardar como lista base")}
         </Button>
         {confirming ? (
           <div className="rounded-control bg-danger-soft p-4">
-            <p className="mb-3 font-meta">Eliminar a lista e todos os itens? O histórico de compras mantém-se.</p>
+            <p className="mb-3 font-meta">{t("Eliminar a lista e todos os itens? O histórico de compras mantém-se.")}</p>
             <div className="flex gap-2">
               <Button variant="soft" className="flex-1" onClick={() => setConfirming(false)}>
                 Cancelar
               </Button>
               <Button variant="destructive" className="flex-1" onClick={onDelete}>
-                Eliminar
+                {t("Eliminar")}
               </Button>
             </div>
           </div>
         ) : (
           <Button variant="danger" className="w-full justify-start" onClick={() => setConfirming(true)}>
-            <Trash2 className="h-5 w-5" /> Eliminar lista
+            <Trash2 className="h-5 w-5" /> {t("Eliminar lista")}
           </Button>
         )}
       </div>

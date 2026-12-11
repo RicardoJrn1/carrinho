@@ -12,6 +12,7 @@ import StorePicker from "@/components/stores/StorePicker";
 import MoneyInput, { toCents } from "@/components/ui/MoneyInput";
 import { usePrices } from "@/hooks/useApi";
 import { formatEuro, formatQuantity, formatShortDate, roundCents } from "@/lib/format";
+import { t } from "@/lib/i18n";
 import { findStore } from "@/lib/stores";
 import { normalizeName } from "@/lib/text";
 import { formatPack, formatPerBase, PACK_UNITS, pricePerBase } from "@/lib/unitPrice";
@@ -130,8 +131,10 @@ export default function ItemSheet({
                 </>
               ) : (
                 <>
-                  Da última vez no <strong className="font-strong text-fg">{best.store.name}</strong> comprou{" "}
-                  <strong className="font-strong text-fg">{item.name}</strong> a{" "}
+                  {t("Da última vez no {store} comprou {item} a", {
+                    store: <strong className="font-strong text-fg">{best.store.name}</strong>,
+                    item: <strong className="font-strong text-fg">{item.name}</strong>,
+                  })}{" "}
                 </>
               )}
               <strong className="font-strong text-accent">
@@ -139,7 +142,7 @@ export default function ItemSheet({
                 {!byBase && per}
               </strong>
               {byBase && bestPack && <> ({bestPack})</>}
-              {best.price.recordedAt && <>, a {formatShortDate(best.price.recordedAt)}</>}.{" "}
+              {best.price.recordedAt && <>, {t("a {date}", { date: formatShortDate(best.price.recordedAt) })}</>}.{" "}
               {byBase ? (
                 <>
                   Por {current.perBase.unit}: {formatEuro(best.ref)} lá, {formatEuro(now)} no {here.name} —{" "}
@@ -181,7 +184,7 @@ export default function ItemSheet({
 
           <div className="space-y-2 pt-1">
             <Button className="w-full" onClick={() => finish(priceWarning.changes)}>
-              Guardar mesmo assim
+              {t("Guardar mesmo assim")}
             </Button>
             <Button variant="ghost" className="w-full" onClick={() => setPriceWarning(null)}>
               Voltar
@@ -258,7 +261,7 @@ export default function ItemSheet({
                 label={`Preço por ${form.unit}`}
                 value={form.priceCents}
                 onChange={(priceCents) => set({ priceCents })}
-                hint="Escreva só os números: 129 = 1,29 €"
+                hint={t("Escreva só os números: 129 = 1,29 €")}
               />
               {item.estimatedUnitPrice != null && item.unitPrice == null && (
                 <button
@@ -266,7 +269,7 @@ export default function ItemSheet({
                   onClick={() => set({ priceCents: toCents(item.estimatedUnitPrice) })}
                   className="mb-1 rounded-control bg-surface px-3 py-2 text-xs font-strong text-fg-2 shadow-soft"
                 >
-                  {priceSource === "estimated" ? "Estimado" : "Último"}
+                  {item.estimateTypical ? "Médio" : priceSource === "estimated" ? "Estimado" : "Último"}
                   <span className="block heading text-sm text-fg">{formatEuro(item.estimatedUnitPrice)}</span>
                 </button>
               )}
@@ -366,7 +369,7 @@ export default function ItemSheet({
               <Trash2 className="h-5 w-5" />
             </Button>
             <Button type="submit" className="flex-1" disabled={!form.name.trim()}>
-              {item.isNew ? "Concluir" : "Guardar"}
+              {item.isNew ? "Concluir" : t("Guardar")}
             </Button>
           </div>
         </form>
@@ -388,9 +391,9 @@ function StoreBrandSwitch({ store, checked, onChange }) {
     >
       {store ? <StoreBadge store={store} size={28} /> : <span className="h-7 w-7 shrink-0 rounded-full bg-subtle" />}
       <span className="min-w-0 flex-1">
-        <span className="block text-sm font-strong">Marca branca</span>
+        <span className="block text-sm font-strong">{t("Marca branca")}</span>
         <span className="block text-xs text-fg-3">
-          {store ? `Marca do ${store.name} — o logótipo aparece ao lado do nome` : "Escolha primeiro o mercado"}
+          {store ? t("Marca do {store} — o logótipo aparece ao lado do nome", { store: store.name }) : "Escolha primeiro o mercado"}
         </span>
       </span>
       <span aria-hidden className={`relative h-6 w-10 shrink-0 rounded-full transition-colors ${checked ? "bg-accent-fill" : "bg-line"}`}>
@@ -413,16 +416,16 @@ function CategoryPicker({ name, value, onChange }) {
     <section>
       <div className="mb-1.5 flex items-baseline justify-between gap-2">
         <p className="text-sm font-strong text-fg-2">
-          Secção da loja{" "}
+          {t("Secção da loja")}{" "}
           <span className="font-normal text-fg-3">{value ? "(escolhida)" : "(automática)"}</span>
         </p>
         {value && (
           <button type="button" onClick={() => onChange(null)} className="text-xs font-strong text-link underline">
-            Automática: {auto.name}
+            Automática: {t(auto.name)}
           </button>
         )}
       </div>
-      <div className="-mx-6 flex gap-2 overflow-x-auto px-6 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="radiogroup" aria-label="Secção da loja">
+      <div className="-mx-6 flex gap-2 overflow-x-auto px-6 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="radiogroup" aria-label={t("Secção da loja")}>
         {SECTIONS.map((s) => {
           const selected = s.id === current.id;
           return (
@@ -436,7 +439,7 @@ function CategoryPicker({ name, value, onChange }) {
                 ${selected ? "bg-primary text-on-primary" : "border border-line bg-surface text-fg-2"}`}
             >
               <ThemedIcon emoji={s.emoji} icon={s.icon} iconClassName="h-3.5 w-3.5" />
-              {s.name}
+              {t(s.name)}
             </button>
           );
         })}

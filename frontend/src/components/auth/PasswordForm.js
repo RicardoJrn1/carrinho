@@ -4,6 +4,7 @@ import { useState } from "react";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
 import { useAuth } from "@/context/AuthContext";
+import { t } from "@/lib/i18n";
 import FormError from "./FormError";
 import WakingHint from "./WakingHint";
 
@@ -31,7 +32,7 @@ export default function PasswordForm({ isRegister }) {
   return (
     <form onSubmit={submit} className="space-y-4">
       <Input
-        label="Utilizador"
+        label={t("Utilizador")}
         autoComplete="username"
         autoCapitalize="none"
         autoCorrect="off"

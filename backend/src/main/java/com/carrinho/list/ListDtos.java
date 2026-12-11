@@ -50,7 +50,9 @@ public final class ListDtos {
             @Size(max = 4) String packUnit,
             /* Secção da loja (id do frontend, ex.: "doces"); sem valor, usa a que a família escolheu antes. */
             @Pattern(regexp = CATEGORY_ID) String category,
-            Boolean storeBrand) {
+            Boolean storeBrand,
+            /* Prioritário (essencial nesta compra). */
+            Boolean priority) {
     }
 
     /**
@@ -75,7 +77,9 @@ public final class ListDtos {
             Boolean clearCategory,
             Boolean storeBrand,
             /* Passa o item para outra lista da família (ex.: "sem preferência" comprado no Pingo Doce). */
-            Long listId) {
+            Long listId,
+            /* Prioritário (essencial nesta compra): marca/desmarca. */
+            Boolean priority) {
     }
 
     // ---------- Respostas ----------
@@ -101,6 +105,10 @@ public final class ListDtos {
             /* Último preço conhecido (histórico), usado quando ainda não há preço anotado. */
             BigDecimal estimatedUnitPrice,
             boolean estimateFromOtherStore,
+            /* A estimativa é o preço médio do produto (não há nenhum preço guardado). */
+            boolean estimateTypical,
+            /* Prioritário: essencial nesta compra. */
+            boolean priority,
             String addedByName,
             String addedByColor) {
     }
@@ -109,10 +117,13 @@ public final class ListDtos {
      * Resumo de um item que está numa lista da família (ainda não comprado/finalizado).
      * key = nome normalizado (sem acentos/maiúsculas), para detetar o mesmo produto noutro mercado.
      * groupId = grupo da lista do item (a app só junta itens do mesmo grupo).
+     * estimatedUnitPrice = estimativa (como na lista) quando o item ainda não tem preço, para os totais.
      */
     public record OpenItemDto(Long id, String name, String key, BigDecimal quantity, String unit, Long storeId,
                               boolean checked, Long listId, String listName, BigDecimal unitPrice,
-                              BigDecimal lineTotal, String category, boolean storeBrand, Long groupId) {
+                              BigDecimal lineTotal, String category, boolean storeBrand, Long groupId,
+                              boolean priority, BigDecimal estimatedUnitPrice,
+                              boolean estimateTypical) {
     }
 
     public record ListDetailDto(Long id, String name, String emoji, Long storeId, String priceMode, Long groupId,

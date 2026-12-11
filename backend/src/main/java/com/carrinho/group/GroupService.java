@@ -81,7 +81,7 @@ public class GroupService {
         }
         long count = lists.countByListGroupId(group.getId());
         if (count > 0) {
-            throw ApiException.badRequest("O grupo «" + group.getName() + "» ainda tem " + count
+            throw ApiException.badRequest("O grupo '" + group.getName() + "' ainda tem " + count
                     + (count == 1 ? " lista" : " listas") + ": mude-as de grupo ou apague-as primeiro");
         }
         savedLists.deleteAll(savedLists.findByListGroupId(group.getId()));

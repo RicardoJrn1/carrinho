@@ -7,6 +7,7 @@ import BottomSheet from "@/components/ui/BottomSheet";
 import Button from "@/components/ui/Button";
 import ThemedIcon from "@/components/ui/ThemedIcon";
 import { CATALOG, categoryItems, searchCatalog } from "@/lib/catalog";
+import { t } from "@/lib/i18n";
 import { normalizeName } from "@/lib/text";
 
 /**
@@ -53,13 +54,13 @@ export default function CatalogSheet({ open, onClose, store, inList, onAdd }) {
         <input
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Procurar (ex.: feijão, massa…)"
+          placeholder={t("Procurar (ex.: feijão, massa…)")}
           className="h-full min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-fg-3"
-          aria-label="Procurar no catálogo"
+          aria-label={t("Procurar no catálogo")}
           enterKeyHint="search"
         />
         {query && (
-          <button type="button" onClick={() => setQuery("")} aria-label="Limpar pesquisa" className="text-fg-3">
+          <button type="button" onClick={() => setQuery("")} aria-label={t("Limpar pesquisa")} className="text-fg-3">
             <X className="h-4 w-4" />
           </button>
         )}
@@ -85,7 +86,7 @@ export default function CatalogSheet({ open, onClose, store, inList, onAdd }) {
                     ${active ? "bg-primary text-on-primary" : "border border-line bg-surface text-fg-2"}`}
                 >
                   <ThemedIcon emoji={c.emoji} icon={c.icon} iconClassName="h-4 w-4" />
-                  {c.name}
+                  {t(c.name)}
                 </button>
               );
             })}
@@ -122,7 +123,7 @@ export default function CatalogSheet({ open, onClose, store, inList, onAdd }) {
               }}
               className="mt-2 font-strong text-link underline"
             >
-              Adicionar «{query.trim()}» mesmo assim
+              {`Adicionar '${query.trim()}' mesmo assim`}
             </button>
           </div>
         )}

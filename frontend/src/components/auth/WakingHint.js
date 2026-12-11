@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { t } from "@/lib/i18n";
 
 const SHOW_AFTER_MS = 3000;
 
@@ -23,7 +24,7 @@ export default function WakingHint({ active }) {
   if (!show) return null;
   return (
     <p role="status" className="text-center text-sm text-fg-3">
-      A acordar o servidor… pode demorar até um minuto.
+      {t("A acordar o servidor… pode demorar até um minuto.")}
     </p>
   );
 }

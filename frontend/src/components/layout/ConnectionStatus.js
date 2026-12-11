@@ -7,6 +7,7 @@ import { useSWRConfig } from "swr";
 import { useToast } from "@/components/ui/Toast";
 import { useConnection, usePendingChanges } from "@/hooks/useConnection";
 import { plural } from "@/lib/format";
+import { t } from "@/lib/i18n";
 import { outbox } from "@/lib/outbox";
 
 /** Dados que mudam com as alterações aos itens (atualizados quando a fila acaba de enviar). */
@@ -29,7 +30,7 @@ export default function ConnectionStatus() {
     outbox.flush(); // alterações guardadas numa sessão anterior (ex.: a app fechou sem rede)
     const offDrained = outbox.onDrained(() => mutate((key) => typeof key === "string" && ITEM_DATA.test(key)));
     const offError = outbox.onError((error) => {
-      toast(`Uma alteração não foi aceite: ${error.message}`, "error");
+      toast(t("Uma alteração não foi aceite: {error}", { error: error.message }), "error");
       mutate((key) => typeof key === "string" && ITEM_DATA.test(key));
     });
     return () => {
@@ -43,13 +44,13 @@ export default function ConnectionStatus() {
   if (!online) {
     Icon = CloudOff;
     message = pending
-      ? `Sem rede · ${plural(pending, "alteração guardada", "alterações guardadas")}`
-      : "Sem rede · a mostrar a última versão guardada";
+      ? t("Sem rede · {changes}", { changes: plural(pending, t("alteração guardada"), t("alterações guardadas")) })
+      : t("Sem rede · a mostrar a última versão guardada");
   } else if (pending) {
     Icon = CloudUpload;
-    message = `A enviar ${plural(pending, "alteração", "alterações")}…`;
+    message = t("A enviar {changes}…", { changes: plural(pending, "alteração", "alterações") });
   } else if (slow) {
-    message = "A ligar ao servidor…";
+    message = t("A ligar ao servidor…");
   }
 
   return (

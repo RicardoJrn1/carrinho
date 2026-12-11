@@ -13,6 +13,7 @@ import { useTrip } from "@/hooks/useApi";
 import { api } from "@/lib/api";
 import { DONATIONS } from "@/lib/budget";
 import { formatEuro, formatLongDate, formatQuantity, roundCents } from "@/lib/format";
+import { t } from "@/lib/i18n";
 
 /** Detalhe de uma compra passada (talão). O valor das compras e a doação podem ser corrigidos. */
 export default function TripSheet({ tripId, store, onClose }) {
@@ -56,7 +57,7 @@ export default function TripSheet({ tripId, store, onClose }) {
   };
 
   return (
-    <BottomSheet open={Boolean(tripId)} onClose={onClose} title="Talão da compra">
+    <BottomSheet open={Boolean(tripId)} onClose={onClose} title={t("Talão da compra")}>
       {!trip ? (
         <div className="flex justify-center py-10 text-fg-3">
           <Spinner />
@@ -93,14 +94,14 @@ export default function TripSheet({ tripId, store, onClose }) {
           {editing ? (
             <section className="space-y-4 rounded-control border border-line p-3.5">
               <MoneyInput
-                label="Valor das compras (talão)"
+                label={t("Valor das compras (talão)")}
                 value={amountCents}
                 onChange={(v) => setAmountCents(v ?? 0)}
                 hint={`Soma dos itens: ${formatEuro(itemsTotal)}`}
               />
               <div>
-                <p className="mb-2 text-sm font-strong text-fg-2">Doação na caixa</p>
-                <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Doação na caixa">
+                <p className="mb-2 text-sm font-strong text-fg-2">{t("Doação na caixa")}</p>
+                <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={t("Doação na caixa")}>
                   {[0, ...DONATIONS].map((cents) => (
                     <button
                       key={cents}
@@ -128,7 +129,7 @@ export default function TripSheet({ tripId, store, onClose }) {
                   Cancelar
                 </Button>
                 <Button className="flex-1" loading={busy} onClick={saveCorrection}>
-                  Guardar · {formatEuro(roundCents(((amountCents ?? 0) + (donationCents ?? 0)) / 100))}
+                  {t("Guardar · {total}", { total: formatEuro(roundCents(((amountCents ?? 0) + (donationCents ?? 0)) / 100)) })}
                 </Button>
               </div>
             </section>
@@ -139,7 +140,7 @@ export default function TripSheet({ tripId, store, onClose }) {
                   {corrected && (
                     <>
                       <Row label="Soma dos itens" value={formatEuro(itemsTotal)} />
-                      <Row label="Valor no talão (corrigido)" value={formatEuro(amount)} />
+                      <Row label={t("Valor no talão (corrigido)")} value={formatEuro(amount)} />
                     </>
                   )}
                   {donation > 0 && <Row label="Doação" value={formatEuro(donation)} />}

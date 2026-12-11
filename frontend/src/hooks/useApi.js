@@ -44,16 +44,23 @@ export const useFamily = () => useSWR("/api/families/me", fetcher, { refreshInte
 /**
  * Preços por produto. query = null não faz pedido (útil para autocompletar só a partir de 2 letras).
  * source: "own" (os da casa), "estimated" (preços estimados) ou "mixed" (os da casa e, onde não houver, o estimado).
+ * limit: máximo de produtos (o servidor devolve 200 por omissão e aceita até 500).
  */
-export const usePrices = (query = "", source = "own") =>
+export const usePrices = (query = "", source = "own", limit = null) =>
   useSWR(
-    query === null ? null : `/api/prices?q=${encodeURIComponent(query.trim())}&source=${source}`,
+    query === null
+      ? null
+      : `/api/prices?q=${encodeURIComponent(query.trim())}&source=${source}${limit ? `&limit=${limit}` : ""}`,
     fetcher,
     { keepPreviousData: true },
   );
 
-/** { manager, managers }: se pode alterar os preços estimados, e quem os gere. */
+/** { manager }: se o utilizador é administrador (altera os preços estimados e vê a Administração). */
 export const usePriceSettings = () => useSWR("/api/prices/settings", fetcher, { revalidateOnFocus: false });
+
+/** Números da app (utilizadores, famílias, compras), só para administradores. enabled = false não faz pedido. */
+export const useAdminStats = (enabled = true) =>
+  useSWR(enabled ? "/api/admin/stats" : null, fetcher, { revalidateOnFocus: true });
 
 /** Fonte de preços de uma lista ("ESTIMATED" | "OWN") para usePrices. */
 export const priceSourceOf = (list) => (list?.priceMode === "OWN" ? "mixed" : "estimated");

@@ -1,10 +1,11 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
-import { ChevronRight, CircleAlert, ListPlus, Plus, TriangleAlert, UserPlus } from "lucide-react";
+import { ChevronRight, CircleAlert, CircleHelp, ListPlus, Plus, TriangleAlert, UserPlus } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
+import HelpSheet from "@/components/help/HelpSheet";
 import PageHeader from "@/components/layout/PageHeader";
 import CartSummaryCard, { cartSummary } from "@/components/lists/CartSummaryCard";
 import GroupTabs from "@/components/lists/GroupTabs";
@@ -27,6 +28,7 @@ import { budgetStatus, monthName } from "@/lib/budget";
 import { precachePages } from "@/lib/pwa";
 import { capitalize, formatEuro, greeting } from "@/lib/format";
 import { sameGroup } from "@/lib/groups";
+import { t } from "@/lib/i18n";
 
 export default function ListsPage() {
   const { user } = useAuth();
@@ -38,6 +40,7 @@ export default function ListsPage() {
     family && family.ownerId === user?.id ? family.members.filter((m) => m.pending).length : 0;
   const [creating, setCreating] = useState(false);
   const [managingGroups, setManagingGroups] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
   const { data: allOpenItems = [] } = useOpenItems();
   // Grupo aberto (ex.: «Casa», «Viagem»): a página mostra só as listas e o carrinho dele.
   const { groups, groupId, group, setGroupId } = useActiveGroup();
@@ -98,8 +101,21 @@ export default function ListsPage() {
             <span className="moderno:hidden"> 👋</span>
           </>
         }
-        title="As vossas listas"
-        action={<Avatar name={user?.name} color={user?.avatarColor} size={44} />}
+        title={t("As vossas listas")}
+        action={
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setHelpOpen(true)}
+              aria-label="Dicas"
+              title="Dicas"
+              className="flex h-11 w-11 items-center justify-center rounded-full bg-surface text-fg-2 shadow-soft ring-1 ring-line transition-transform active:scale-90"
+            >
+              <CircleHelp className="h-6 w-6" />
+            </button>
+            <Avatar name={user?.name} color={user?.avatarColor} size={44} />
+          </div>
+        }
       />
 
       {stats && (
@@ -152,8 +168,8 @@ export default function ListsPage() {
           <span className="flex-1 text-sm text-fg">
             <strong className="font-strong">
               {budget.level === "over"
-                ? `Passou o orçamento de ${monthName(currentMonth())}`
-                : `Já gastou ${budget.pct}% do orçamento de ${monthName(currentMonth())}`}
+                ? t("Passou o orçamento de {month}", { month: monthName(currentMonth()) })
+                : t("Já gastou {pct}% do orçamento de {month}", { pct: budget.pct, month: monthName(currentMonth()) })}
             </strong>
             <span className="block text-fg-2">
               {formatEuro(budget.spent)} de {formatEuro(budget.budget)}
@@ -188,7 +204,7 @@ export default function ListsPage() {
         <EmptyState
           emoji="📝"
           icon={ListPlus}
-          title={groups.length > 1 && group ? `Ainda não há listas em «${group.name}»` : "Ainda não há listas"}
+          title={groups.length > 1 && group ? `Ainda não há listas em '${group.name}'` : "Ainda não há listas"}
           text="Crie a primeira lista e comece a separar as compras por mercado."
         >
           <Button onClick={() => setCreating(true)}>
@@ -235,6 +251,8 @@ export default function ListsPage() {
         openItems={openItems}
         groupId={groupId}
       />
+
+      <HelpSheet open={helpOpen} onClose={() => setHelpOpen(false)} />
 
       <GroupsSheet
         open={managingGroups}

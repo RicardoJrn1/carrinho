@@ -11,6 +11,7 @@ import { GROUPS_KEY, SAVED_LISTS_KEY, useGroups, useLists } from "@/hooks/useApi
 import { api } from "@/lib/api";
 import { plural } from "@/lib/format";
 import { MAX_GROUPS } from "@/lib/groups";
+import { t } from "@/lib/i18n";
 
 /**
  * Grupos de listas (ex.: «Casa», «Viagem»), até 5: criar, mudar o nome e apagar.
@@ -49,7 +50,7 @@ export default function GroupsSheet({ open, onClose, onCreated }) {
       const group = await api("/api/groups", { method: "POST", body: { name } });
       await refresh();
       setNewName("");
-      toast(`Grupo «${group.name}» criado`);
+      toast(`Grupo '${group.name}' criado`);
       onCreated?.(group);
     } catch (err) {
       toast(err.message, "error");
@@ -76,7 +77,7 @@ export default function GroupsSheet({ open, onClose, onCreated }) {
       setDeleting(null);
       refresh();
       mutate(SAVED_LISTS_KEY); // as listas base do grupo saem com ele
-      toast(`Grupo «${group.name}» apagado`);
+      toast(t("Grupo '{name}' apagado", { name: group.name }));
     } catch (err) {
       toast(err.message, "error");
     }
@@ -85,7 +86,9 @@ export default function GroupsSheet({ open, onClose, onCreated }) {
   return (
     <BottomSheet open={open} onClose={onClose} title="Grupos">
       <p className="-mt-1 mb-4 text-sm text-fg-2">
-        Cada grupo tem as suas listas, separadas das outras (ex.: «Casa», «Viagem»). Até {MAX_GROUPS} grupos.
+        {t("Cada grupo tem as suas listas, separadas das outras (ex.: 'Casa', 'Viagem'). Até {max} grupos.", {
+          max: MAX_GROUPS,
+        })}
       </p>
 
       <ul className="space-y-2">
@@ -108,7 +111,7 @@ export default function GroupsSheet({ open, onClose, onCreated }) {
                   aria-label="Novo nome do grupo"
                   className="h-10 min-w-0 flex-1 rounded-control bg-soft px-3 font-meta outline-none"
                 />
-                <Button size="icon" className="h-10 w-10" onClick={rename} aria-label="Guardar nome">
+                <Button size="icon" className="h-10 w-10" onClick={rename} aria-label={t("Guardar nome")}>
                   <Check className="h-4 w-4" />
                 </Button>
                 <Button variant="ghost" size="icon" className="h-10 w-10" onClick={() => setRenaming(null)} aria-label="Cancelar">
@@ -123,10 +126,13 @@ export default function GroupsSheet({ open, onClose, onCreated }) {
               <li key={g.id} className="rounded-control bg-danger-soft p-3">
                 <p className="mb-2 text-sm font-meta">
                   {groups.length <= 1
-                    ? "Tem de haver pelo menos um grupo."
+                    ? t("Tem de haver pelo menos um grupo.")
                     : count > 0
-                      ? `«${g.name}» ainda tem ${plural(count, "lista", "listas")}. Mude-as de grupo (em «Editar lista») ou apague-as primeiro.`
-                      : `Apagar o grupo «${g.name}»? As compras feitas nele ficam no histórico.`}
+                      ? t("'{name}' ainda tem {count}. Mude-as de grupo (em 'Editar lista') ou apague-as primeiro.", {
+                          name: g.name,
+                          count: plural(count, "lista", "listas"),
+                        })
+                      : t("Apagar o grupo '{name}'? As compras feitas nele ficam no histórico.", { name: g.name })}
                 </p>
                 <div className="flex gap-2">
                   <Button variant="soft" className="flex-1" onClick={() => setDeleting(null)}>
@@ -134,7 +140,7 @@ export default function GroupsSheet({ open, onClose, onCreated }) {
                   </Button>
                   {!blocked && (
                     <Button variant="destructive" className="flex-1" onClick={() => remove(g)}>
-                      Apagar
+                      {t("Apagar")}
                     </Button>
                   )}
                 </div>
@@ -160,7 +166,7 @@ export default function GroupsSheet({ open, onClose, onCreated }) {
                 type="button"
                 onClick={() => setDeleting(g.id)}
                 className="flex h-9 w-9 shrink-0 items-center justify-center rounded-control text-danger hover:bg-danger-soft"
-                aria-label={`Apagar ${g.name}`}
+                aria-label={t("Apagar {name}", { name: g.name })}
               >
                 <Trash2 className="h-4 w-4" />
               </button>
@@ -184,7 +190,9 @@ export default function GroupsSheet({ open, onClose, onCreated }) {
           </Button>
         </form>
       ) : (
-        <p className="mt-4 text-xs text-fg-3">Já tem {MAX_GROUPS} grupos: apague um para criar outro.</p>
+        <p className="mt-4 text-xs text-fg-3">
+          {t("Já tem {max} grupos: apague um para criar outro.", { max: MAX_GROUPS })}
+        </p>
       )}
     </BottomSheet>
   );

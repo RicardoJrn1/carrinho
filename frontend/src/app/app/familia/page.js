@@ -1,11 +1,13 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { ChevronRight, FolderOpen, Copy, LogOut, Pencil, Plus, Share2, UserMinus } from "lucide-react";
+import { ChevronRight, FolderOpen, Copy, LogOut, Pencil, Plus, Share2, ShieldCheck, UserMinus } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useSWRConfig } from "swr";
 import PageHeader from "@/components/layout/PageHeader";
+import LanguagePicker from "@/components/settings/LanguagePicker";
 import ThemePicker from "@/components/settings/ThemePicker";
 import MembersCard from "@/components/family/MembersCard";
 import RenameFamilySheet from "@/components/family/RenameFamilySheet";
@@ -17,9 +19,10 @@ import Card from "@/components/ui/Card";
 import { PageLoader } from "@/components/ui/Spinner";
 import { useToast } from "@/components/ui/Toast";
 import { useAuth } from "@/context/AuthContext";
-import { useFamily, useGroups, useStores } from "@/hooks/useApi";
+import { useFamily, useGroups, usePriceSettings, useStores } from "@/hooks/useApi";
 import { api } from "@/lib/api";
 import { MAX_GROUPS } from "@/lib/groups";
+import { t } from "@/lib/i18n";
 
 export default function FamilyPage() {
   const { user, logout, setUser, reloadUser } = useAuth();
@@ -29,6 +32,7 @@ export default function FamilyPage() {
   const [creatingStore, setCreatingStore] = useState(false);
   const [groupsOpen, setGroupsOpen] = useState(false);
   const { data: groups = [] } = useGroups();
+  const { data: priceSettings } = usePriceSettings();
   const [confirmLeave, setConfirmLeave] = useState(false);
   const [renaming, setRenaming] = useState(false);
   const router = useRouter();
@@ -37,7 +41,7 @@ export default function FamilyPage() {
   if (!family) return <PageLoader />;
 
   const isOwner = family.ownerId === user?.id;
-  const ownerName = family.members.find((m) => m.owner)?.name ?? "quem gere a família";
+  const ownerName = family.members.find((m) => m.owner)?.name ?? t("quem gere a família");
 
   const clearCache = () => mutate(() => true, undefined, { revalidate: false });
 
@@ -45,7 +49,10 @@ export default function FamilyPage() {
   const inviteLink = () => `${window.location.origin}/entrar?codigo=${family.inviteCode}`;
 
   const shareCode = async () => {
-    const text = `Entra na nossa lista de compras "${family.name}" no Carrinho: basta o código ${family.inviteCode} e o teu nome.`;
+    const text = t("Entra na nossa lista de compras \"{name}\" no Carrinho: basta o código {code} e o teu nome.", {
+      name: family.name,
+      code: family.inviteCode,
+    });
     try {
       if (navigator.share) await navigator.share({ title: "Carrinho", text, url: inviteLink() });
       else {
@@ -111,7 +118,7 @@ export default function FamilyPage() {
   return (
     <>
       <PageHeader
-        subtitle="A vossa casa"
+        subtitle={t("A vossa casa")}
         title={family.name}
         action={
           isOwner && (
@@ -131,8 +138,8 @@ export default function FamilyPage() {
           </button>
           <p className="mb-4 text-sm text-fg-2">
             {isOwner
-              ? "Quem entrar com este código fica à espera da sua aprovação."
-              : `Quem entrar com este código fica à espera da aprovação de ${ownerName}.`}
+              ? t("Quem entrar com este código fica à espera da sua aprovação.")
+              : t("Quem entrar com este código fica à espera da aprovação de {name}.", { name: ownerName })}
           </p>
           <Button onClick={shareCode} className="w-full">
             <Share2 className="h-5 w-5" /> Convidar
@@ -174,20 +181,39 @@ export default function FamilyPage() {
         </button>
       </Card>
 
+      {priceSettings?.manager && (
+        <Card className="mb-4">
+          <Link href="/app/admin" className="flex w-full items-center gap-3 text-left">
+            <ShieldCheck className="h-5 w-5 shrink-0" />
+            <span className="min-w-0 flex-1">
+              <span className="block heading text-lg">Administração</span>
+              <span className="block truncate text-sm text-fg-3">{t("Utilizadores, famílias e compras na app")}</span>
+            </span>
+            <ChevronRight className="h-4 w-4 shrink-0 text-fg-3" />
+          </Link>
+        </Card>
+      )}
+
       <Card className="mb-4">
         <h2 className="mb-1 heading text-lg">Aparência</h2>
-        <p className="mb-3 text-sm text-fg-3">O tema fica guardado neste dispositivo.</p>
+        <p className="mb-3 text-sm text-fg-3">{t("O tema fica guardado neste dispositivo.")}</p>
         <ThemePicker />
+      </Card>
+
+      <Card className="mb-4">
+        <h2 className="mb-1 heading text-lg">Idioma</h2>
+        <p className="mb-3 text-sm text-fg-3">{t("O idioma fica guardado neste dispositivo.")}</p>
+        <LanguagePicker />
       </Card>
 
       <div className="space-y-2">
         <Button variant="soft" className="w-full" onClick={signOut}>
-          <LogOut className="h-5 w-5" /> Terminar sessão
+          <LogOut className="h-5 w-5" /> {t("Terminar sessão")}
         </Button>
         {user?.familyLogin ? null : confirmLeave ? (
           <div className="rounded-control bg-danger-soft p-4">
             <p className="mb-3 text-sm font-meta">
-              Sair da família? Deixa de ver as listas e o histórico partilhados.
+              {t("Sair da família? Deixa de ver as listas e o histórico partilhados.")}
               {isOwner && " A função de responsável passa para outro membro."}
             </p>
             <div className="flex gap-2">

@@ -76,7 +76,7 @@ public class FamilyService {
         User user = currentUser.get();
         if (user.isFamilyLogin()) {
             // Sem família, esta pessoa não teria como voltar a entrar (não tem utilizador nem senha).
-            throw ApiException.badRequest("Quem entra com o código da família não pode sair dela. Use «Terminar sessão».");
+            throw ApiException.badRequest("Quem entra com o código da família não pode sair dela. Use 'Terminar sessão'.");
         }
         Family family = user.getFamily();
         if (family != null && family.isOwner(user)) {

@@ -10,6 +10,7 @@ import Input from "@/components/ui/Input";
 import { useAuth } from "@/context/AuthContext";
 import { api } from "@/lib/api";
 import { capitalize } from "@/lib/format";
+import { t } from "@/lib/i18n";
 
 /** Primeiro passo depois do registo: criar uma família ou entrar numa com o código. */
 export default function WelcomePage() {
@@ -52,7 +53,7 @@ export default function WelcomePage() {
         <BrandMark icon={Home} emoji="🏡" />
         <h1 className="mt-4 heading text-3xl">Bem-vindo(a), {capitalize(user?.name)}!</h1>
         <p className="mx-auto mt-2 max-w-xs text-fg-2">
-          As listas são partilhadas pela família. Crie a sua ou entre numa que já existe.
+          {t("As listas são partilhadas pela família. Crie a sua ou entre numa que já existe.")}
         </p>
       </motion.div>
 
@@ -94,7 +95,7 @@ export default function WelcomePage() {
               autoCapitalize="characters"
               autoComplete="off"
               error={error}
-              hint="Peça o código a quem já está na família. Depois, o responsável tem de aprovar a sua entrada."
+              hint={t("Peça o código a quem já está na família. Depois, o responsável tem de aprovar a sua entrada.")}
             />
           )}
           <Button type="submit" size="lg" className="w-full" loading={busy} disabled={!value.trim()}>

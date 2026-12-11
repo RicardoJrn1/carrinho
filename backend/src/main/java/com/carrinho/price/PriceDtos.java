@@ -19,11 +19,8 @@ public final class PriceDtos {
                                 boolean estimated) {
     }
 
-    /**
-     * manager: o utilizador pode alterar os preços estimados.
-     * managers: nomes de quem os gere (para explicar de onde vêm).
-     */
-    public record PriceSettingsDto(boolean manager, List<String> managers) {
+    /** manager: o utilizador é administrador (pode alterar os preços estimados e ver a página de administração). */
+    public record PriceSettingsDto(boolean manager) {
     }
 
     /** Comparação de preços de um produto entre mercados. */
@@ -35,7 +32,10 @@ public final class PriceDtos {
             Instant lastBoughtAt) {
     }
 
-    /** Estimativa de preço para um item ainda sem preço anotado. */
-    public record Estimate(BigDecimal unitPrice, Long storeId, boolean fromOtherStore) {
+    /**
+     * Estimativa de preço para um item ainda sem preço anotado.
+     * typical: é o preço médio do produto ({@link TypicalPrices}), porque não há nenhum preço guardado.
+     */
+    public record Estimate(BigDecimal unitPrice, Long storeId, boolean fromOtherStore, boolean typical) {
     }
 }

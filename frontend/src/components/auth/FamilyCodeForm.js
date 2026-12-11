@@ -4,6 +4,7 @@ import { useState } from "react";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
 import { useAuth } from "@/context/AuthContext";
+import { t } from "@/lib/i18n";
 import FormError from "./FormError";
 import WakingHint from "./WakingHint";
 
@@ -46,7 +47,7 @@ export default function FamilyCodeForm({ initialCode = "" }) {
         className="[&_input]:tracking-[0.2em] [&_input]:heading"
       />
       <Input
-        label="O seu nome"
+        label={t("O seu nome")}
         placeholder="Ex.: Ana"
         value={name}
         onChange={(e) => setName(e.target.value)}

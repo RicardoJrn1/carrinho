@@ -16,6 +16,7 @@ import {
   Wheat,
   UtensilsCrossed,
 } from "lucide-react";
+import { msg } from "./i18n";
 import { normalizeName } from "./text";
 
 /**
@@ -30,7 +31,7 @@ import { normalizeName } from "./text";
 export const CATALOG = [
   {
     id: "arroz-massa",
-    name: "Arroz e massa",
+    name: msg("Arroz e massa"),
     emoji: "🍝",
     icon: Wheat,
     items: [
@@ -187,7 +188,7 @@ export const CATALOG = [
   },
   {
     id: "frutas-legumes",
-    name: "Frutas e legumes",
+    name: msg("Frutas e legumes"),
     emoji: "🥕",
     icon: Carrot,
     items: [
@@ -227,7 +228,7 @@ export const CATALOG = [
   },
   {
     id: "talho-peixe",
-    name: "Carne, peixe e charcutaria",
+    name: msg("Carne, peixe e charcutaria"),
     emoji: "🍗",
     icon: Beef,
     items: [

@@ -1,5 +1,6 @@
 import { api, isRetryable } from "./api";
 import { connection } from "./connection";
+import { t } from "./i18n";
 
 /**
  * Fila de alterações aos itens (riscar, adicionar, editar, apagar).
@@ -186,7 +187,7 @@ export const outbox = {
     ops = [];
     idMap = {};
     clearTimeout(retryTimer);
-    waiting.forEach((resolve) => resolve({ status: "failed", error: new Error("Sessão terminada") }));
+    waiting.forEach((resolve) => resolve({ status: "failed", error: new Error(t("Sessão terminada")) }));
     waiting.clear();
     save();
     notify();

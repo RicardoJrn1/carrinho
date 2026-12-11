@@ -9,6 +9,7 @@ import ThemedIcon from "@/components/ui/ThemedIcon";
 import StoreBadge from "@/components/stores/StoreBadge";
 import { budgetStatus, DONATIONS } from "@/lib/budget";
 import { formatEuro, formatQuantity, plural, roundCents } from "@/lib/format";
+import { t } from "@/lib/i18n";
 import { computeTotals } from "@/lib/totals";
 
 /**
@@ -109,7 +110,7 @@ export default function CheckoutSheet({ store: openStore, items: openItems, onCl
               {editingAmount && (
                 <MoneyInput
                   className="mt-2"
-                  label="Valor no talão"
+                  label={t("Valor no talão")}
                   aria-label="Valor das compras"
                   value={amountCents}
                   onChange={(v) => setAmountCents(v ?? 0)}
@@ -125,8 +126,8 @@ export default function CheckoutSheet({ store: openStore, items: openItems, onCl
             </div>
 
             <div>
-              <p className="mb-2 text-sm font-strong text-fg-2">Doação na caixa</p>
-              <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Doação na caixa">
+              <p className="mb-2 text-sm font-strong text-fg-2">{t("Doação na caixa")}</p>
+              <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={t("Doação na caixa")}>
                 {[null, ...DONATIONS].map((cents) => (
                   <DonationChip key={cents ?? "nenhuma"} selected={donationCents === cents} onClick={() => setDonationCents(cents)}>
                     {cents == null ? "Nenhuma" : formatEuro(cents / 100)}
@@ -198,11 +199,11 @@ export default function CheckoutSheet({ store: openStore, items: openItems, onCl
           )}
 
           <p className="text-sm text-fg-2">
-            Os itens saem da lista e a compra fica no histórico. Os preços ficam guardados para estimar a próxima ida.
+            {t("Os itens saem da lista e a compra fica no histórico. Os preços ficam guardados para estimar a próxima ida.")}
           </p>
 
           <Button variant="accent" size="lg" className="w-full" loading={busy} onClick={confirm}>
-            Guardar compra · {formatEuro(final)}
+            {t("Guardar compra · {total}", { total: formatEuro(final) })}
           </Button>
         </div>
       )}

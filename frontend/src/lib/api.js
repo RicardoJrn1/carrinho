@@ -4,6 +4,7 @@
  */
 
 import { connection } from "./connection";
+import { t, translateServerMessage } from "./i18n";
 
 const TOKEN_KEY = "carrinho.token";
 export const LOGOUT_EVENT = "carrinho:logout";
@@ -59,7 +60,7 @@ export async function api(path, { method = "GET", body } = {}) {
     });
   } catch {
     finished("offline");
-    throw new ApiError(0, "Sem ligação ao servidor. Tente novamente.");
+    throw new ApiError(0, t("Sem ligação ao servidor. Tente novamente."));
   }
   finished(WAKING_STATUS.has(response.status) ? "waking" : "ok");
 
@@ -74,7 +75,8 @@ export async function api(path, { method = "GET", body } = {}) {
   const data = text ? safeJson(text) : null;
 
   if (!response.ok) {
-    throw new ApiError(response.status, data?.message || defaultMessage(response.status));
+    // As mensagens do servidor vêm em PT-PT: traduzidas aqui se o idioma for outro.
+    throw new ApiError(response.status, data?.message ? translateServerMessage(data.message) : defaultMessage(response.status));
   }
   return data;
 }
@@ -134,7 +136,7 @@ function defaultMessage(status) {
   if (status === 403) return "Sem permissão.";
   if (status === 404) return "Não encontrado.";
   if (status === 502 || status === 503 || status === 504)
-    return "O servidor está a acordar. Tente de novo dentro de alguns segundos.";
+    return t("O servidor está a acordar. Tente de novo dentro de alguns segundos.");
   if (status >= 500) return "O servidor está com problemas. Tente daqui a pouco.";
-  return "Algo correu mal.";
+  return t("Algo correu mal.");
 }

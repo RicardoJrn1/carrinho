@@ -663,7 +663,7 @@ class ShoppingFlowIntegrationTest {
         String lara = register("lara");
         call(auth(post("/api/families"), lara), "{\"name\":\"Casa L\"}", 200);
         JsonNode settings = call(auth(get("/api/prices/settings"), lara), null, 200);
-        assert !settings.get("manager").asBoolean() && settings.get("managers").size() == 1;
+        assert !settings.get("manager").asBoolean() && !settings.has("managers") : "os nomes dos administradores não são mostrados";
         long ll = call(auth(post("/api/lists"), lara), "{\"name\":\"PD\",\"storeId\":" + pingo + "}", 201)
                 .get("id").asLong();
         JsonNode grao = call(auth(post("/api/lists/" + ll + "/items"), lara), "{\"name\":\"grão de bico\"}", 201);
@@ -909,6 +909,120 @@ class ShoppingFlowIntegrationTest {
     }
 
     // ---------- utilitários ----------
+
+    /** Administração: só os administradores (PRICE_ADMINS) veem os números da app; os outros recebem 403. */
+    @Test
+    void adminStatsOnlyForAdmins() throws Exception {
+        String fabricio = registerOrLogin("fabricio");
+        String nuno = register("nuno.stats");
+        mvc.perform(auth(get("/api/admin/stats"), nuno)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/admin/stats")).andExpect(status().isUnauthorized());
+
+        JsonNode before = call(auth(get("/api/admin/stats"), fabricio), null, 200);
+        assert before.get("users").asLong() == before.get("accountUsers").asLong() + before.get("codeUsers").asLong();
+
+        // Uma família nova com um membro só com código e uma compra
+        call(auth(post("/api/families"), nuno), "{\"name\":\"Casa N\"}", 200);
+        String code = call(auth(get("/api/families/me"), nuno), null, 200).get("inviteCode").asText();
+        call(post("/api/auth/family"), "{\"inviteCode\":\"" + code + "\",\"name\":\"Tia\"}", 200);
+        long store = findStore(call(auth(get("/api/stores"), nuno), null, 200), "Lidl");
+        long list = call(auth(post("/api/lists"), nuno), "{\"name\":\"Lidl\",\"storeId\":" + store + "}", 201).get("id").asLong();
+        long item = call(auth(post("/api/lists/" + list + "/items"), nuno), "{\"name\":\"Pão\",\"unitPrice\":1}", 201)
+                .get("id").asLong();
+        call(auth(patch("/api/items/" + item), nuno), "{\"checked\":true}", 200);
+        call(auth(post("/api/lists/" + list + "/checkout"), nuno), "{\"storeId\":" + store + "}", 201);
+
+        JsonNode after = call(auth(get("/api/admin/stats"), fabricio), null, 200);
+        assert after.get("users").asLong() == before.get("users").asLong() + 1 : after;
+        assert after.get("codeUsers").asLong() == before.get("codeUsers").asLong() + 1 : after;
+        assert after.get("pendingUsers").asLong() == before.get("pendingUsers").asLong() + 1 : "quem entra por código espera aprovação";
+        assert after.get("families").asLong() == before.get("families").asLong() + 1 : after;
+        assert after.get("trips30d").asLong() == before.get("trips30d").asLong() + 1 : after;
+        assert after.get("activeFamilies30d").asLong() >= 1 && after.get("newUsers7d").asLong() >= 2 : after;
+    }
+
+    @Test
+    void adminImportsReceiptPricesAndTypicalPricesFillTheGaps() throws Exception {
+        String admin = registerOrLogin("fabricio");
+        String sara = register("sara.import");
+        call(auth(post("/api/families"), sara), "{\"name\":\"Casa S\"}", 200);
+        long pd = findStore(call(auth(get("/api/stores"), sara), null, 200), "Pingo Doce");
+
+        // Só administradores importam
+        String receipt = "{\"storeId\":" + pd + ",\"items\":["
+                + "{\"name\":\"Arroz basmati importado\",\"unitPrice\":1.89,\"unit\":\"un\",\"packSize\":1,\"packUnit\":\"kg\",\"storeBrand\":true},"
+                + "{\"name\":\"Coxas de frango importadas\",\"unitPrice\":5.99,\"unit\":\"kg\"}]}";
+        call(auth(post("/api/admin/prices"), sara), receipt, 403);
+        JsonNode first = call(auth(post("/api/admin/prices"), admin), receipt, 200);
+        assert first.get("created").asInt() == 2 && first.get("updated").asInt() == 0 : first;
+        JsonNode again = call(auth(post("/api/admin/prices"), admin), receipt.replace("1.89", "1.99"), 200);
+        assert again.get("created").asInt() == 0 && again.get("updated").asInt() == 2 : again;
+        call(auth(post("/api/admin/prices"), admin),
+                "{\"storeId\":" + pd + ",\"items\":[{\"name\":\"X\",\"unitPrice\":0}]}", 400);
+
+        JsonNode prices = call(auth(get("/api/prices").param("q", "basmati importado").param("source", "estimated"), sara), null, 200);
+        JsonNode basmati = prices.get(0).get("prices").get(0);
+        assert basmati.get("unitPrice").decimalValue().compareTo(new java.math.BigDecimal("1.99")) == 0 : prices;
+        assert basmati.get("storeBrand").asBoolean() && basmati.get("estimated").asBoolean() : prices;
+
+        // Sem nenhum preço guardado: preço médio (typical-prices.csv), marcado como tal
+        long list = call(auth(post("/api/lists"), sara), "{\"name\":\"PD\",\"storeId\":" + pd + "}", 201).get("id").asLong();
+        JsonNode lentilhas = call(auth(post("/api/lists/" + list + "/items"), sara), "{\"name\":\"Lentilhas\"}", 201);
+        assert lentilhas.path("unitPrice").isMissingNode() || lentilhas.path("unitPrice").isNull() : lentilhas;
+        assert lentilhas.get("estimatedUnitPrice").decimalValue().compareTo(new java.math.BigDecimal("1.29")) == 0 : lentilhas;
+        assert lentilhas.get("estimateTypical").asBoolean() : lentilhas;
+        // O resumo de itens abertos (total do carrinho no início) traz a mesma estimativa
+        boolean openHasEstimate = false;
+        for (JsonNode i : call(auth(get("/api/items/open"), sara), null, 200)) {
+            openHasEstimate |= i.get("name").asText().equals("Lentilhas") && i.get("estimateTypical").asBoolean()
+                    && i.get("estimatedUnitPrice").decimalValue().compareTo(new java.math.BigDecimal("1.29")) == 0;
+        }
+        assert openHasEstimate : "itens abertos com a estimativa";
+        // Preço ao kg não serve para um item à unidade
+        JsonNode bananas = call(auth(post("/api/lists/" + list + "/items"), sara), "{\"name\":\"Bananas\",\"unit\":\"un\"}", 201);
+        assert !bananas.path("estimateTypical").asBoolean() : bananas;
+
+        // O administrador anota um preço: passa a valer esse (continua estimado, já não é o médio)
+        call(auth(post("/api/admin/prices"), admin),
+                "{\"storeId\":" + pd + ",\"items\":[{\"name\":\"Lentilhas\",\"unitPrice\":1.15,\"unit\":\"un\"}]}", 200);
+        JsonNode detail = call(auth(get("/api/lists/" + list), sara), null, 200);
+        JsonNode updated = null;
+        for (JsonNode i : detail.get("items")) {
+            if (i.get("name").asText().equals("Lentilhas")) {
+                updated = i;
+            }
+        }
+        assert updated != null && !updated.get("estimateTypical").asBoolean() : detail;
+        assert updated.get("estimatedUnitPrice").decimalValue().compareTo(new java.math.BigDecimal("1.15")) == 0 : updated;
+    }
+
+    @Test
+    void priorityItems() throws Exception {
+        String tomas = register("tomas.prio");
+        call(auth(post("/api/families"), tomas), "{\"name\":\"Casa T\"}", 200);
+        long list = call(auth(post("/api/lists"), tomas), "{\"name\":\"Semana\"}", 201).get("id").asLong();
+        long item = call(auth(post("/api/lists/" + list + "/items"), tomas), "{\"name\":\"Leite\"}", 201).get("id").asLong();
+        JsonNode marked = call(auth(patch("/api/items/" + item), tomas), "{\"priority\":true}", 200);
+        assert marked.get("priority").asBoolean() && !marked.get("checked").asBoolean() : marked;
+        boolean inOpen = false;
+        for (JsonNode i : call(auth(get("/api/items/open"), tomas), null, 200)) {
+            inOpen |= i.get("id").asLong() == item && i.get("priority").asBoolean();
+        }
+        assert inOpen : "o resumo de itens abertos traz a prioridade";
+        JsonNode created = call(auth(post("/api/lists/" + list + "/items"), tomas), "{\"name\":\"Pão\",\"priority\":true}", 201);
+        assert created.get("priority").asBoolean() : created;
+        assert !call(auth(patch("/api/items/" + item), tomas), "{\"priority\":false}", 200).get("priority").asBoolean();
+    }
+
+    /** Utilizadores fixos (ex.: administradores) podem já existir: a base de dados é partilhada entre testes. */
+    private String registerOrLogin(String username) throws Exception {
+        String body = "{\"username\":\"" + username + "\",\"password\":\"segredo123\"}";
+        var result = mvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON).content(body)).andReturn();
+        if (result.getResponse().getStatus() == 201) {
+            return json.readTree(result.getResponse().getContentAsString()).get("token").asText();
+        }
+        return call(post("/api/auth/login"), body, 200).get("token").asText();
+    }
 
     private String register(String username) throws Exception {
         String body = "{\"username\":\"" + username + "\",\"password\":\"segredo123\"}";

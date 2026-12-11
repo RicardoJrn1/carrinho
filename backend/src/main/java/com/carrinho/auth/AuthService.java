@@ -99,8 +99,8 @@ public class AuthService {
 
         if (existing != null) {
             if (!existing.isFamilyLogin()) {
-                throw new ApiException(HttpStatus.CONFLICT, "Já existe na família alguém chamado «" + existing.getName()
-                        + "» que entra com utilizador e senha. Entre com utilizador e senha, ou use outro nome.");
+                throw new ApiException(HttpStatus.CONFLICT, "Já existe na família alguém chamado '" + existing.getName()
+                        + "' que entra com utilizador e senha. Entre com utilizador e senha, ou use outro nome.");
             }
             return issue(existing);
         }

@@ -8,6 +8,7 @@ import { useMemo, useState } from "react";
 import StoreBadge from "@/components/stores/StoreBadge";
 import { searchCatalog } from "@/lib/catalog";
 import { formatQuantity } from "@/lib/format";
+import { t } from "@/lib/i18n";
 import { findStore } from "@/lib/stores";
 import { normalizeName } from "@/lib/text";
 
@@ -33,7 +34,7 @@ export default function ItemSearch({ openItems = [], stores = [], onAdd }) {
     return openItems
       .filter((i) => {
         const words = i.key.split(" ");
-        return terms.every((t) => words.some((w) => w.startsWith(t)));
+        return terms.every((term) => words.some((w) => w.startsWith(term)));
       })
       .sort((a, b) => Number(a.checked) - Number(b.checked) || a.name.localeCompare(b.name, "pt"))
       .slice(0, MAX_RESULTS);
@@ -68,8 +69,8 @@ export default function ItemSearch({ openItems = [], stores = [], onAdd }) {
         <input
           value={text}
           onChange={(e) => setText(e.target.value)}
-          placeholder="Procurar ou adicionar…"
-          aria-label="Procurar ou adicionar item"
+          placeholder={t("Procurar ou adicionar…")}
+          aria-label={t("Procurar ou adicionar item")}
           className="h-11 min-w-0 flex-1 bg-transparent text-base font-meta outline-none placeholder:font-normal placeholder:text-fg-3"
           enterKeyHint="go"
           autoComplete="off"
@@ -98,7 +99,7 @@ export default function ItemSearch({ openItems = [], stores = [], onAdd }) {
             exit={{ opacity: 0, y: -6 }}
             className="mt-2 overflow-hidden rounded-card bg-surface shadow-soft ring-1 ring-line"
           >
-            <p className="px-4 pt-3 pb-1 text-xs font-strong tracking-wide text-fg-3 uppercase">Nas vossas listas</p>
+            <p className="px-4 pt-3 pb-1 text-xs font-strong tracking-wide text-fg-3 uppercase">{t("Nas vossas listas")}</p>
             {matches.length === 0 ? (
               <p className="px-4 pb-3 text-sm text-fg-2">Ainda não está em nenhuma lista.</p>
             ) : (
@@ -116,7 +117,7 @@ export default function ItemSearch({ openItems = [], stores = [], onAdd }) {
                             {i.name}
                           </span>
                           <span className="block truncate text-xs text-fg-3">
-                            {store.name} · lista «{i.listName}»
+                            {`${store.name} · lista '${i.listName}'`}
                           </span>
                         </span>
                         <span
@@ -124,7 +125,7 @@ export default function ItemSearch({ openItems = [], stores = [], onAdd }) {
                             i.checked ? "bg-accent-soft text-accent" : "bg-soft text-fg-2"
                           }`}
                         >
-                          {i.checked ? "no carrinho" : "por comprar"}
+                          {i.checked ? "no carrinho" : t("por comprar")}
                         </span>
                         <ChevronRight className="h-4 w-4 shrink-0 text-fg-3" />
                       </Link>
@@ -139,7 +140,7 @@ export default function ItemSearch({ openItems = [], stores = [], onAdd }) {
                 onClick={() => add(text.trim())}
                 className="flex h-9 items-center gap-1 rounded-full bg-primary px-3.5 text-sm font-strong text-on-primary"
               >
-                <Plus className="h-3.5 w-3.5" /> Adicionar «{text.trim()}»
+                <Plus className="h-3.5 w-3.5" /> {`Adicionar '${text.trim()}'`}
               </button>
               {suggestions.map((c) => (
                 <button

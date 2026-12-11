@@ -1,0 +1,208 @@
+nome;preco;unidade;embalagem;unidade_embalagem;min;max;fonte
+Arroz agulha;1.19;un;1;kg;0.99;1.79;Ativos.pt cabaz online dez 2026
+Arroz carolino;1.29;un;1;kg;1.09;1.99;estimativa
+Arroz basmati;1.99;un;1;kg;1.79;3.49;Talão Pingo Doce dez 2026
+Arroz vaporizado;1.29;un;1;kg;1.09;1.89;estimativa
+Arroz integral;1.39;un;1;kg;1.15;2.19;estimativa
+Arroz jasmim;2.19;un;1;kg;1.89;3.29;estimativa
+Arroz arbóreo;2.39;un;1;kg;1.99;3.99;estimativa
+Esparguete;0.69;un;500;g;0.49;1.49;Ativos.pt cabaz online dez 2026
+Esparguete fino;0.69;un;500;g;0.49;1.49;estimativa
+Penne;0.75;un;500;g;0.55;1.59;estimativa
+Espirais;0.79;un;500;g;0.59;1.49;Talão Pingo Doce dez 2026
+Macarronete;0.75;un;500;g;0.55;1.29;estimativa
+Cotovelinhos;0.75;un;500;g;0.55;1.29;estimativa
+Lacinhos;0.89;un;500;g;0.65;1.59;estimativa
+Massa de letras;0.69;un;250;g;0.49;1.19;estimativa
+Estrelinhas;0.69;un;250;g;0.49;1.19;estimativa
+Aletria;0.79;un;250;g;0.55;1.29;estimativa
+Lasanha;2.29;un;500;g;1.49;2.99;Talão Pingo Doce dez 2026
+Tagliatelle;1.49;un;500;g;0.99;2.49;estimativa
+Massa chinesa;1.49;un;250;g;0.99;2.29;estimativa
+Massa fresca;2.49;un;250;g;1.79;3.99;estimativa
+Cuscuz;1.39;un;500;g;0.99;2.29;estimativa
+Feijão branco;1.19;un;500;g;0.94;1.89;Ativos.pt cabaz online dez 2026
+Feijão encarnado;1.19;un;500;g;0.94;1.89;Ativos.pt cabaz online dez 2026
+Feijão preto;1.29;un;500;g;0.99;1.99;estimativa
+Feijão catarino;1.29;un;500;g;0.99;1.99;estimativa
+Feijão carioca;1.39;un;500;g;1.09;2.19;estimativa
+Feijão frade;1.29;un;500;g;0.99;1.99;estimativa
+Feijão manteiga;1.49;un;500;g;1.15;2.29;estimativa
+Grão-de-bico;0.95;un;500;g;0.89;1.69;Ativos.pt cabaz online dez 2026
+Lentilhas;1.29;un;500;g;0.99;1.99;estimativa
+Ervilhas;0.79;un;400;g;0.59;1.39;estimativa
+Milho doce;1.69;un;420;g;1.29;2.79;estimativa
+Atum em lata;2.29;un;240;g;1.69;3.99;Ativos.pt cabaz online dez 2026
+Sardinhas em lata;1.15;un;120;g;0.89;2.09;Ativos.pt cabaz online dez 2026
+Salsichas;1.29;un;200;g;0.79;2.29;estimativa
+Polpa de tomate;0.89;un;500;g;0.65;1.39;Ativos.pt cabaz online dez 2026
+Tomate pelado;0.79;un;400;g;0.59;1.29;estimativa
+Concentrado de tomate;0.89;un;140;g;0.59;1.49;estimativa
+Cogumelos em lata;1.09;un;185;g;0.79;1.89;estimativa
+Açúcar;0.89;un;1;kg;0.84;1.29;Ativos.pt cabaz online dez 2026
+Açúcar amarelo;1.39;un;1;kg;1.09;1.99;estimativa
+Sal;0.49;un;1;kg;0.44;0.99;Ativos.pt cabaz online dez 2026
+Sal grosso;0.45;un;1;kg;0.35;0.89;estimativa
+Azeite;4.49;un;0.75;L;3.79;6.99;Continente online / Ativos.pt dez 2026
+Óleo;1.69;un;1;L;1.49;2.49;Ativos.pt cabaz online dez 2026
+Vinagre;0.79;un;0.75;L;0.49;1.49;estimativa
+Farinha de trigo;0.75;un;1;kg;0.69;1.29;Ativos.pt cabaz online dez 2026
+Farinha de mandioca;1.99;un;500;g;1.49;2.99;estimativa
+Amido de milho;1.69;un;400;g;1.19;2.49;estimativa
+Fermento;1.29;un;64;g;0.79;1.99;estimativa
+Pão ralado;0.89;un;250;g;0.59;1.49;estimativa
+Caldo de galinha;1.39;un;100;g;0.79;2.19;estimativa
+Pimenta;1.59;un;50;g;0.99;2.79;estimativa
+Orégãos;1.19;un;10;g;0.79;1.99;estimativa
+Colorau;0.99;un;75;g;0.69;1.79;estimativa
+Louro;0.99;un;10;g;0.69;1.69;estimativa
+Maionese;1.99;un;430;ml;1.29;3.29;estimativa
+Ketchup;1.99;un;560;g;1.09;3.29;estimativa
+Mostarda;1.29;un;250;g;0.69;2.29;estimativa
+Café;4.29;un;250;g;2.85;5.79;Ativos.pt dez 2026 / DECO PROteste 2026
+Café em cápsulas;3.29;un;;;2.29;4.99;estimativa
+Chá;1.49;un;;;0.79;2.79;estimativa
+Cacau em pó;2.69;un;400;g;1.49;4.29;estimativa
+Cereais;1.99;un;500;g;0.79;3.99;Ativos.pt cabaz online dez 2026
+Flocos de aveia;1.09;un;500;g;0.79;1.99;estimativa
+Compota;1.79;un;340;g;0.99;3.29;estimativa
+Mel;4.49;un;500;g;3.49;6.99;estimativa
+Leite condensado;1.79;un;397;g;1.29;2.49;estimativa
+Bolachas;1.49;un;400;g;0.79;2.99;estimativa
+Bolachas Maria;1.19;un;400;g;0.76;1.79;Ativos.pt cabaz online dez 2026
+Bolachas de chocolate;1.49;un;200;g;0.89;2.79;estimativa
+Chocolate;1.69;un;100;g;0.89;3.29;estimativa
+Gomas;1.39;un;150;g;0.89;2.29;estimativa
+Batatas fritas de pacote;1.59;un;150;g;0.99;2.49;estimativa
+Pipocas;1.49;un;300;g;0.99;2.49;estimativa
+Frutos secos;2.29;un;200;g;1.49;3.99;estimativa
+Barras de cereais;1.49;un;150;g;0.99;2.99;estimativa
+Sobremesas;1.69;un;;;0.99;2.99;estimativa
+Leite meio-gordo;0.85;un;1;L;0.79;1.19;Ativos.pt cabaz online dez 2026
+Leite magro;0.82;un;1;L;0.75;1.15;estimativa
+Leite gordo;0.95;un;1;L;0.85;1.29;estimativa
+Leite sem lactose;1.15;un;1;L;0.99;1.49;estimativa
+Bebida de aveia;1.39;un;1;L;0.99;2.79;estimativa
+Bebida de soja;1.29;un;1;L;0.89;2.29;estimativa
+Iogurtes naturais;0.79;un;480;g;0.69;1.89;Ativos.pt cabaz online dez 2026
+Iogurtes de aromas;0.89;un;480;g;0.69;1.99;estimativa
+Iogurtes gregos;1.69;un;460;g;1.29;2.99;estimativa
+Iogurtes líquidos;1.79;un;;;1.29;2.99;estimativa
+Queijo flamengo;2.85;un;400;g;2.39;4.49;Ativos.pt cabaz online dez 2026
+Queijo fresco;1.29;un;200;g;0.89;2.19;estimativa
+Queijo ralado;1.79;un;200;g;1.29;2.79;estimativa
+Queijo mozzarella;0.89;un;125;g;0.69;1.79;estimativa
+Requeijão;1.69;un;200;g;1.29;2.49;estimativa
+Manteiga;2.09;un;250;g;1.99;2.79;Ativos.pt cabaz online dez 2026
+Margarina;1.79;un;450;g;1.19;2.79;estimativa
+Natas;0.85;un;200;ml;0.65;1.29;estimativa
+Natas para bater;1.09;un;200;ml;0.85;1.69;estimativa
+Ovos;3.29;un;;;2.79;4.59;Ativos.pt cabaz online dez 2026
+Pão;1.49;un;500;g;1.09;2.49;estimativa
+Papo-secos;0.17;un;;;0.13;0.20;Ativos.pt dez 2026 (saco de 6 a 0,99 €)
+Pão de forma;1.39;un;700;g;1.07;2.49;Ativos.pt cabaz online dez 2026
+Pão de forma integral;1.59;un;600;g;1.19;2.69;estimativa
+Tostas;1.29;un;250;g;0.89;2.29;estimativa
+Croissants;1.99;un;;;1.49;3.49;estimativa
+Tortilhas;1.69;un;320;g;1.19;2.69;estimativa
+Bolo;2.49;un;;;1.49;4.99;estimativa
+Bananas;1.19;kg;;;1.09;2.19;Ativos.pt cabaz online dez 2026
+Maçãs;1.89;kg;;;1.49;2.79;Ativos.pt cabaz online dez 2026
+Peras;1.79;kg;;;1.39;2.49;estimativa
+Laranjas;1.39;kg;;;0.99;1.79;Ativos.pt dez 2026 / Talão Pingo Doce
+Tangerinas;1.99;kg;;;1.49;2.79;estimativa
+Limões;2.19;kg;;;1.49;2.99;estimativa
+Uvas;2.99;kg;;;1.99;4.49;estimativa
+Morangos;4.99;kg;;;3.49;7.99;estimativa
+Melão;1.79;kg;;;1.19;2.49;estimativa
+Melancia;0.99;kg;;;0.69;1.49;estimativa
+Ananás;1.99;kg;;;1.49;2.99;estimativa
+Kiwis;2.99;kg;;;1.99;4.49;estimativa
+Abacate;4.99;kg;;;3.49;6.99;estimativa
+Manga;3.49;kg;;;2.49;4.99;estimativa
+Papaia;3.99;kg;;;2.99;5.49;estimativa
+Batatas;1.15;kg;;;0.99;1.49;Ativos.pt cabaz online dez 2026
+Batata-doce;1.79;kg;;;1.29;2.49;estimativa
+Cebolas;1.39;kg;;;0.99;2.39;Ativos.pt cabaz online dez 2026
+Alho;1.79;un;250;g;1.29;2.49;Talão Pingo Doce dez 2026
+Tomates;1.99;kg;;;1.69;2.49;Ativos.pt dez 2026 / Talão Pingo Doce
+Alface;1.19;un;;;0.79;1.69;Ativos.pt cabaz online dez 2026
+Cenouras;1.19;kg;;;0.99;2.18;Ativos.pt dez 2026 / Talão Pingo Doce
+Courgette;1.69;kg;;;1.19;2.49;estimativa
+Pimentos;2.89;kg;;;2.29;3.49;Talão Pingo Doce dez 2026
+Brócolos;2.99;kg;;;2.49;3.99;Talão Pingo Doce dez 2026
+Couve;1.49;kg;;;0.99;2.29;estimativa
+Espinafres;1.69;un;300;g;1.29;2.49;estimativa
+Pepino;1.49;kg;;;0.99;2.29;estimativa
+Abóbora;1.29;kg;;;0.89;1.99;estimativa
+Cogumelos;1.49;un;250;g;0.99;2.29;estimativa
+Salsa;0.99;un;50;g;0.69;1.29;Talão Pingo Doce dez 2026
+Coentros;0.99;un;50;g;0.69;1.29;Talão Pingo Doce dez 2026
+Peito de frango;6.59;kg;;;5.99;7.79;Ativos.pt cabaz online dez 2026
+Frango inteiro;2.99;kg;;;2.49;3.99;estimativa
+Coxas de frango;3.99;kg;;;2.79;5.99;Talão Pingo Doce dez 2026
+Carne picada;10.99;kg;;;7.49;16.99;Ativos.pt cabaz online dez 2026
+Bifes de vaca;15.99;kg;;;12.99;21.99;Talão Pingo Doce / DECO PROteste 2026
+Bifes de peru;7.99;kg;;;6.49;9.49;estimativa
+Febras de porco;5.49;kg;;;4.49;6.99;estimativa
+Lombo de porco;5.29;kg;;;4.49;6.99;Ativos.pt cabaz online dez 2026
+Entrecosto;4.49;kg;;;2.79;5.99;estimativa
+Chouriço;2.29;un;200;g;1.49;4.49;estimativa
+Fiambre;1.99;un;200;g;1.39;3.79;Ativos.pt cabaz online dez 2026
+Presunto;2.29;un;100;g;1.49;3.99;estimativa
+Bacon;2.39;un;130;g;1.69;3.29;Talão Pingo Doce dez 2026
+Salmão;15.99;kg;;;12.99;19.99;DECO PROteste / Continente online 2026
+Bacalhau;17.99;kg;;;12.99;24.99;DECO PROteste nov 2026
+Pescada;8.99;kg;;;5.59;12.99;Ativos.pt dez 2026 / Talão Pingo Doce
+Dourada;10.99;kg;;;8.99;12.99;Continente online / DECO PROteste 2026
+Camarão;9.99;kg;;;6.99;15.99;estimativa
+Legumes congelados;1.69;un;1;kg;1.19;2.79;estimativa
+Ervilhas congeladas;1.15;un;750;g;1.09;2.29;Ativos.pt cabaz online dez 2026
+Batatas fritas congeladas;1.79;un;1;kg;1.29;3.49;estimativa
+Pizza;2.79;un;;;1.79;4.49;estimativa
+Douradinhos;2.99;un;400;g;1.99;4.49;estimativa
+Nuggets;2.49;un;400;g;1.79;3.99;estimativa
+Gelado;2.99;un;1;L;1.79;5.99;estimativa
+Água;1.49;un;6;L;1.29;2.49;Ativos.pt cabaz online dez 2026
+Água com gás;0.99;un;1;L;0.59;1.49;estimativa
+Sumo de laranja;1.39;un;1;L;0.79;2.49;estimativa
+Sumos;1.29;un;1;L;0.69;2.19;estimativa
+Refrigerantes;1.59;un;1.5;L;0.69;2.29;estimativa
+Cerveja;3.49;un;1.5;L;2.19;4.99;estimativa
+Vinho tinto;3.99;un;0.75;L;1.99;7.99;estimativa
+Vinho branco;3.99;un;0.75;L;1.99;7.99;estimativa
+Detergente da loiça;1.79;un;750;ml;0.99;3.19;estimativa
+Detergente da roupa;7.99;un;2;L;3.99;13.99;Continente online 2026
+Amaciador;3.29;un;2;L;1.99;5.49;estimativa
+Pastilhas da máquina da loiça;7.99;un;;;4.99;14.99;estimativa
+Lixívia;1.29;un;2;L;0.79;2.29;estimativa
+Limpa-vidros;1.79;un;750;ml;0.99;2.99;estimativa
+Desengordurante;2.49;un;750;ml;1.29;3.99;estimativa
+Esfregões;1.29;un;;;0.69;2.49;estimativa
+Rolo de cozinha;2.19;un;;;1.29;3.99;estimativa
+Sacos do lixo;1.49;un;;;0.89;2.99;estimativa
+Papel de alumínio;1.79;un;;;0.99;2.99;estimativa
+Película aderente;1.49;un;;;0.89;2.49;estimativa
+Papel higiénico;4.49;un;;;3.49;7.49;Continente online 2026
+Pasta de dentes;2.29;un;75;ml;0.89;5.49;estimativa
+Escovas de dentes;2.49;un;;;0.99;5.99;estimativa
+Champô;2.99;un;400;ml;1.19;5.49;estimativa
+Amaciador de cabelo;2.99;un;300;ml;1.19;5.49;estimativa
+Gel de banho;2.49;un;750;ml;1.09;4.99;estimativa
+Sabonete;1.49;un;;;0.79;2.99;estimativa
+Desodorizante;2.99;un;200;ml;1.29;5.49;estimativa
+Lenços de papel;1.29;un;;;0.79;2.49;estimativa
+Fraldas;9.99;un;;;6.49;16.99;estimativa
+Toalhitas;1.69;un;;;0.99;3.49;Talão Pingo Doce dez 2026
+Pensos higiénicos;2.29;un;;;1.29;3.99;estimativa
+Pilhas;3.99;un;;;2.49;7.99;estimativa
+Lâmpadas;2.99;un;;;1.49;5.99;estimativa
+Velas;2.49;un;;;0.99;4.99;estimativa
+Guardanapos;1.29;un;;;0.79;2.49;estimativa
+Fósforos;0.99;un;;;0.39;1.99;estimativa
+Sacos de congelação;1.49;un;;;0.89;2.49;estimativa
+Pratos e copos descartáveis;1.99;un;;;0.99;3.49;estimativa
+Ração para cão;7.99;un;4;kg;4.99;14.99;estimativa
+Ração para gato;4.99;un;1.5;kg;2.99;8.99;estimativa
+Areia para gato;3.99;un;5;kg;1.99;7.99;estimativa
+Snacks para animais;2.49;un;;;1.29;4.49;estimativa

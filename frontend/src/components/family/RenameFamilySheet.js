@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import BottomSheet from "@/components/ui/BottomSheet";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
+import { t } from "@/lib/i18n";
 
 /** Mudar o nome da casa (só o responsável). onSave(nome) devolve false se falhar. */
 export default function RenameFamilySheet({ open, currentName, onClose, onSave }) {
@@ -38,7 +39,7 @@ export default function RenameFamilySheet({ open, currentName, onClose, onSave }
           hint="Todos os membros passam a ver o novo nome."
         />
         <Button type="submit" size="lg" className="w-full" loading={busy} disabled={!trimmed || unchanged}>
-          Guardar
+          {t("Guardar")}
         </Button>
       </form>
     </BottomSheet>

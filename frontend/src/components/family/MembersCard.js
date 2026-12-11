@@ -8,6 +8,7 @@ import Button from "@/components/ui/Button";
 import Card from "@/components/ui/Card";
 import { useToast } from "@/components/ui/Toast";
 import { api } from "@/lib/api";
+import { t } from "@/lib/i18n";
 
 /**
  * Membros da família.
@@ -55,7 +56,7 @@ export default function MembersCard({ family, me, onChanged }) {
               {pending.length}
             </span>
           </div>
-          <p className="mb-3 text-sm text-fg-3">Aprove só quem conhece. Até lá, não vêem as listas.</p>
+          <p className="mb-3 text-sm text-fg-3">{t("Aprove só quem conhece. Até lá, não vêem as listas.")}</p>
           <ul className="space-y-3">
             <AnimatePresence initial={false}>
               {pending.map((m) => (
@@ -132,7 +133,7 @@ export default function MembersCard({ family, me, onChanged }) {
                     >
                       <div className="mt-2 rounded-control bg-danger-soft p-3">
                         <p className="mb-2.5 text-sm font-meta">
-                          Remover {m.name} da família? Deixa de ver as listas e o histórico.
+                          {t("Remover {name} da família? Deixa de ver as listas e o histórico.", { name: m.name })}
                         </p>
                         <div className="flex gap-2">
                           <Button size="sm" variant="soft" className="flex-1" onClick={() => setConfirmId(null)}>

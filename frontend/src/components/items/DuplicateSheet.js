@@ -8,6 +8,7 @@ import Button from "@/components/ui/Button";
 import ThemedIcon from "@/components/ui/ThemedIcon";
 import { usePrices } from "@/hooks/useApi";
 import { formatEuro, formatQuantity } from "@/lib/format";
+import { t } from "@/lib/i18n";
 import { findStore } from "@/lib/stores";
 import { normalizeName } from "@/lib/text";
 import { comparableByBase, formatPack } from "@/lib/unitPrice";
@@ -37,13 +38,13 @@ export default function DuplicateSheet({ duplicate: open, stores, priceSource = 
     otherStores.length === 1 ? `Mover do ${otherStores[0].name} para ${targetName}` : `Mover para ${targetName}`;
 
   return (
-    <BottomSheet open={Boolean(open)} onClose={onCancel} title={inOtherStore ? "Já está noutro mercado" : "Já está na lista"}>
+    <BottomSheet open={Boolean(open)} onClose={onCancel} title={inOtherStore ? t("Já está noutro mercado") : "Já está na lista"}>
       {data && (
         <div className="space-y-4">
           <p className="flex gap-2.5 rounded-control bg-highlight p-3 text-sm text-fg-2">
             <ThemedIcon emoji="⚠️" icon={TriangleAlert} iconClassName="mt-0.5 h-4 w-4 shrink-0 text-fg" />
             <span>
-              <strong className="font-strong text-fg">«{data.name}»</strong>{" "}
+              <strong className="font-strong text-fg">{`'${data.name}'`}</strong>{" "}
               {data.matches.length === 1 ? "já está na lista de compras:" : `já aparece ${data.matches.length} vezes:`}
             </span>
           </p>
@@ -52,7 +53,7 @@ export default function DuplicateSheet({ duplicate: open, stores, priceSource = 
             {data.matches.map((m) => {
               const store = findStore(stores, m.storeId);
               const details = [
-                m.listId !== data.listId ? `Lista «${m.listName}»` : "Nesta lista",
+                m.listId !== data.listId ? `Lista '${m.listName}'` : "Nesta lista",
                 `${formatQuantity(m.quantity)} ${m.unit || "un"}`,
                 m.checked ? "já no carrinho" : null,
               ].filter(Boolean);

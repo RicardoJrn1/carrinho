@@ -5,6 +5,7 @@ import { CircleAlert, TriangleAlert } from "lucide-react";
 import ThemedIcon from "@/components/ui/ThemedIcon";
 import { budgetStatus } from "@/lib/budget";
 import { formatEuro } from "@/lib/format";
+import { t } from "@/lib/i18n";
 
 // Cor do preenchimento pela gravidade; a calha é um tom claro da mesma cor.
 const LEVEL = {
@@ -63,7 +64,7 @@ export default function BudgetMeter({ spent, budget, onEdit }) {
             icon={status.level === "over" ? CircleAlert : TriangleAlert}
             iconClassName={`h-4 w-4 shrink-0 ${status.level === "over" ? "text-danger" : "text-warning"}`}
           />
-          {status.level === "over" ? "Passou o orçamento deste mês" : "Atenção: o orçamento está quase gasto"}
+          {status.level === "over" ? t("Passou o orçamento deste mês") : "Atenção: o orçamento está quase gasto"}
         </p>
       )}
     </div>

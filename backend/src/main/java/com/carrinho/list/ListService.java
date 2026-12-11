@@ -5,6 +5,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
+import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -85,23 +87,38 @@ public class ListService {
      */
     @Transactional(readOnly = true)
     public List<OpenItemDto> openItems() {
-        return items.findAllByFamily(currentUser.familyId()).stream()
-                .map(i -> new OpenItemDto(
-                        i.getId(),
-                        i.getName(),
-                        TextUtils.normalize(i.getName()),
-                        i.getQuantity(),
-                        i.getUnit(),
-                        i.getStore() != null ? i.getStore().getId() : null,
-                        i.isChecked(),
-                        i.getList().getId(),
-                        i.getList().getName(),
-                        i.getUnitPrice(),
-                        i.lineTotal(),
-                        i.getCategory(),
-                        i.isStoreBrand(),
-                        groupIdOf(i.getList())))
+        List<ListItem> all = items.findAllByFamily(currentUser.familyId());
+        // Estimativas de cada lista (cada lista tem a sua forma de preços: estimados ou os da casa).
+        Map<Long, EstimateLookup> lookups = new HashMap<>();
+        all.stream()
+                .filter(i -> i.getUnitPrice() == null)
+                .collect(Collectors.groupingBy(i -> i.getList().getId()))
+                .forEach((listId, listItems) -> lookups.put(listId, priceService.lookup(listItems.get(0).getList(),
+                        listItems.stream().map(ListItem::getName).toList())));
+        return all.stream()
+                .map(i -> toOpenDto(i, estimateOf(i, lookups.get(i.getList().getId()))))
                 .toList();
+    }
+
+    private OpenItemDto toOpenDto(ListItem i, Optional<Estimate> estimate) {
+        return new OpenItemDto(
+                i.getId(),
+                i.getName(),
+                TextUtils.normalize(i.getName()),
+                i.getQuantity(),
+                i.getUnit(),
+                i.getStore() != null ? i.getStore().getId() : null,
+                i.isChecked(),
+                i.getList().getId(),
+                i.getList().getName(),
+                i.getUnitPrice(),
+                i.lineTotal(),
+                i.getCategory(),
+                i.isStoreBrand(),
+                groupIdOf(i.getList()),
+                i.isPriority(),
+                estimate.map(Estimate::unitPrice).orElse(null),
+                estimate.map(Estimate::typical).orElse(false));
     }
 
     @Transactional
@@ -211,6 +228,9 @@ public class ListService {
         if (request.storeBrand() != null) {
             item.setStoreBrand(request.storeBrand());
         }
+        if (request.priority() != null) {
+            item.setPriority(request.priority());
+        }
         if (request.category() != null) {
             item.setCategory(request.category());
             learnCategory(list.getFamily(), item.getName(), request.category());
@@ -254,7 +274,7 @@ public class ListService {
         Store listStore = item.getList().getStore();
         if (changesStore && listStore != null && !listStore.getId().equals(request.storeId())) {
             throw ApiException.badRequest("Esta lista é só do " + listStore.getName()
-                    + ". Para escolher outro mercado, mude o ícone da lista para «Sem preferência».");
+                    + ". Para escolher outro mercado, mude o ícone da lista para 'Sem preferência'.");
         }
         if (Boolean.TRUE.equals(request.clearStore())) {
             item.setStore(null);
@@ -302,6 +322,9 @@ public class ListService {
         }
         if (request.checked() != null) {
             item.setChecked(request.checked());
+        }
+        if (request.priority() != null) {
+            item.setPriority(request.priority());
         }
         if (request.listId() == null) {
             moveBoughtToStoreList(item);
@@ -454,7 +477,7 @@ public class ListService {
     private static ItemDto toDto(ListItem item, EstimateLookup lookup) {
         Long storeId = item.getStore() != null ? item.getStore().getId() : null;
         Estimate estimate = item.getUnitPrice() == null
-                ? lookup.estimate(item.getName(), storeId).orElse(null)
+                ? lookup.estimate(item.getName(), storeId, item.getUnit()).orElse(null)
                 : null;
         var addedBy = item.getAddedBy();
         return new ItemDto(
@@ -472,11 +495,22 @@ public class ListService {
                 item.isStoreBrand(),
                 estimate != null ? estimate.unitPrice() : null,
                 estimate != null && estimate.fromOtherStore(),
+                estimate != null && estimate.typical(),
+                item.isPriority(),
                 addedBy != null ? addedBy.getName() : null,
                 addedBy != null ? addedBy.getAvatarColor() : null);
     }
 
-    private static Long storeIdOf(ShoppingList list) {
+    /** Estimativa de um item sem preço (vazia se tem preço ou não há estimativa). */
+    private static Optional<Estimate> estimateOf(ListItem item, EstimateLookup lookup) {
+        if (item.getUnitPrice() != null || lookup == null) {
+            return Optional.empty();
+        }
+        Long storeId = item.getStore() != null ? item.getStore().getId() : null;
+        return lookup.estimate(item.getName(), storeId, item.getUnit());
+    }
+
+        private static Long storeIdOf(ShoppingList list) {
         return list.getStore() != null ? list.getStore().getId() : null;
     }
 

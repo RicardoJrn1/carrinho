@@ -3,6 +3,7 @@
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { useEffect } from "react";
 import { formatEuro } from "@/lib/format";
+import { t } from "@/lib/i18n";
 
 const SHOW_MS = 1700;
 
@@ -16,8 +17,8 @@ export default function CheckoutDone({ done, onDone }) {
 
   useEffect(() => {
     if (!done) return;
-    const t = setTimeout(onDone, SHOW_MS);
-    return () => clearTimeout(t);
+    const timer = setTimeout(onDone, SHOW_MS);
+    return () => clearTimeout(timer);
   }, [done, onDone]);
 
   return (
@@ -65,7 +66,7 @@ export default function CheckoutDone({ done, onDone }) {
                 transition={{ duration: 0.35, delay: 0.3, ease: "easeOut" }}
               />
             </svg>
-            <p className="mt-3 heading text-xl">Compra guardada</p>
+            <p className="mt-3 heading text-xl">{t("Compra guardada")}</p>
             <p className="text-sm font-meta text-fg-2">
               {done.store?.name} · <span className="tabular-nums">{formatEuro(done.total)}</span>
             </p>

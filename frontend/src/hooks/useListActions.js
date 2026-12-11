@@ -3,6 +3,7 @@
 import { useCallback } from "react";
 import { useSWRConfig } from "swr";
 import { api, isRetryable } from "@/lib/api";
+import { t } from "@/lib/i18n";
 import { outbox } from "@/lib/outbox";
 import { normalizeName } from "@/lib/text";
 import { lineTotal } from "@/lib/totals";
@@ -17,7 +18,7 @@ const newTempId = () => `temp-${Date.now()}${String(++tempSeq % 1000).padStart(3
 const sameItem = (a, b) => a === b || outbox.resolveId(a) === outbox.resolveId(b);
 
 /** Campos do resumo de itens abertos (página inicial) que mudam com uma alteração ao item. */
-const OPEN_FIELDS = ["name", "quantity", "unit", "storeId", "checked", "unitPrice", "category", "storeBrand", "listId", "listName"];
+const OPEN_FIELDS = ["name", "quantity", "unit", "storeId", "checked", "unitPrice", "category", "storeBrand", "listId", "listName", "priority"];
 
 /**
  * Ações sobre os itens de uma lista, com atualização otimista:
@@ -123,6 +124,25 @@ export function useListActions(listId, mutate, { moveTargetFor, onMoved } = {}) 
     [change],
   );
 
+  /** Prioritário (⭐): essencial nesta compra — fica no topo da secção. */
+  const togglePriority = useCallback(
+    (item) => change(item, { priority: !item.priority }, { priority: !item.priority }, "Não foi possível atualizar o item"),
+    [change],
+  );
+
+  /** Prioridade de um item de OUTRA lista mostrado nesta (ex.: um "sem preferência" da lista geral). */
+  const togglePriorityElsewhere = useCallback(
+    async (item) => {
+      const priority = !item.priority;
+      patchOpen(item.id, { priority });
+      const result = await outbox.enqueue({ method: "PATCH", path: `/api/items/${item.id}`, body: { priority } });
+      if (result.status === "failed") toast(result.error?.message || "Não foi possível atualizar o item", "error");
+      if (result.status !== "queued") globalMutate(OPEN_ITEMS_KEY);
+      globalMutate(`/api/lists/${item.listId}`);
+    },
+    [patchOpen, toast, globalMutate],
+  );
+
   /** changes: { name, quantity, unit, storeId, unitPrice, packSize, packUnit, category, storeBrand, checked } — null remove o valor. */
   const update = useCallback(
     (item, changes) => {
@@ -144,7 +164,7 @@ export function useListActions(listId, mutate, { moveTargetFor, onMoved } = {}) 
         delete body.category;
         body.clearCategory = true; // volta à secção automática (pelo nome)
       }
-      return change(item, changes, body, "Não foi possível guardar");
+      return change(item, changes, body, t("Não foi possível guardar"));
     },
     [change],
   );
@@ -160,6 +180,50 @@ export function useListActions(listId, mutate, { moveTargetFor, onMoved } = {}) 
       return ok;
     },
     [run, patchOpen],
+  );
+
+  /**
+   * Apaga um item de OUTRA lista, mostrado nesta (ex.: um "sem preferência" da lista geral, na lista do
+   * Pingo Doce). Sai já do resumo de itens abertos; a lista dele atualiza-se a seguir.
+   */
+  const removeElsewhere = useCallback(
+    async (item) => {
+      patchOpen(item.id, null);
+      const result = await outbox.enqueue({ method: "DELETE", path: `/api/items/${item.id}` });
+      if (result.status === "failed") {
+        toast(result.error?.message || "Não foi possível remover", "error");
+        globalMutate(OPEN_ITEMS_KEY);
+        return false;
+      }
+      if (result.status === "done") globalMutate(OPEN_ITEMS_KEY);
+      globalMutate(`/api/lists/${item.listId}`);
+      return true;
+    },
+    [patchOpen, toast, globalMutate],
+  );
+
+  /** "Desfazer" de removeElsewhere: o item volta à lista de onde era. */
+  const restoreElsewhere = useCallback(
+    async (item) => {
+      const result = await outbox.enqueue({
+        method: "POST",
+        path: `/api/lists/${item.listId}/items`,
+        body: {
+          name: item.name,
+          quantity: Number(item.quantity) || 1,
+          unit: item.unit || undefined,
+          storeId: item.storeId ?? null,
+          unitPrice: item.unitPrice ?? undefined,
+          category: item.category ?? undefined,
+          storeBrand: item.storeBrand || undefined,
+          priority: item.priority || undefined,
+        },
+      });
+      if (result.status === "failed") toast(result.error?.message || t("Não foi possível guardar"), "error");
+      globalMutate(OPEN_ITEMS_KEY);
+      globalMutate(`/api/lists/${item.listId}`);
+    },
+    [toast, globalMutate],
   );
 
   /**
@@ -208,6 +272,7 @@ export function useListActions(listId, mutate, { moveTargetFor, onMoved } = {}) 
           unitPrice: item.unitPrice ?? undefined,
           packSize: item.packSize ?? undefined,
           packUnit: item.packUnit ?? undefined,
+          priority: item.priority || undefined,
         },
         { checked: item.checked },
       ).created,
@@ -233,6 +298,7 @@ export function useListActions(listId, mutate, { moveTargetFor, onMoved } = {}) 
         unitPrice: item.unitPrice ?? null,
         category: item.category ?? null,
         storeBrand: Boolean(item.storeBrand),
+        priority: Boolean(item.priority),
         estimatedUnitPrice: null,
         storeId,
         checked: true,
@@ -257,7 +323,7 @@ export function useListActions(listId, mutate, { moveTargetFor, onMoved } = {}) 
     async (storeId, extra = {}) => {
       await outbox.flush();
       if (outbox.pendingCount() > 0) {
-        toast("Sem rede: os riscos ficam guardados. Finalize quando voltar a ter ligação.", "error");
+        toast(t("Sem rede: os riscos ficam guardados. Finalize quando voltar a ter ligação."), "error");
         return null;
       }
       try {
@@ -268,7 +334,9 @@ export function useListActions(listId, mutate, { moveTargetFor, onMoved } = {}) 
         return trip;
       } catch (e) {
         toast(
-          isRetryable(e) ? "Sem ligação ao servidor. Tente finalizar daqui a pouco." : e.message || "Não foi possível finalizar a compra",
+          isRetryable(e)
+            ? t("Sem ligação ao servidor. Tente finalizar daqui a pouco.")
+            : e.message || "Não foi possível finalizar a compra",
           "error",
         );
         return null;
@@ -293,5 +361,18 @@ export function useListActions(listId, mutate, { moveTargetFor, onMoved } = {}) 
     [listId, mutate, globalMutate, toast],
   );
 
-  return { toggle, update, remove, add, restore, takeHere, checkout, undoCheckout };
+  return {
+    toggle,
+    togglePriority,
+    togglePriorityElsewhere,
+    update,
+    remove,
+    add,
+    restore,
+    removeElsewhere,
+    restoreElsewhere,
+    takeHere,
+    checkout,
+    undoCheckout,
+  };
 }

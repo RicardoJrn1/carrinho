@@ -31,7 +31,11 @@ export default function CartBar({ totals, usualSpend, onCheckout }) {
           <div className="flex items-center gap-3 p-3 pl-5">
             <div className="min-w-0 flex-1">
               <p className="text-xs font-strong text-fg-3 uppercase tracking-wide">No carrinho</p>
-              <AnimatedEuro value={totals.cart} className="heading text-2xl" />
+              {/* Com a estimativa dos itens sem preço ("~" se houver) — o valor ao finalizar é o dos preços anotados. */}
+              <span className="flex items-baseline gap-0.5">
+                {totals.cartEstimated > 0 && <span className="heading text-xl text-fg-2">~</span>}
+                <AnimatedEuro value={totals.cartEstimate} className="heading text-2xl" />
+              </span>
               <p className="truncate text-xs font-meta text-fg-2">
                 {/* "~" só quando há preços estimados (último preço conhecido, ainda não confirmado) */}
                 Previsto {totals.estimated > 0 && "~"}
